@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>战锤 III 载入图工坊</title>
+<style>
+:root{color-scheme:dark;--bg:#11141a;--panel:#1b2029;--sub:#242b36;--line:#373d47;--txt:#f0ede5;--muted:#adb4c1;--gold:#edc883;--gold-dark:#e5b561;--ink:#241809;--radius:15px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2c2a2b 0,transparent 55%),var(--bg);color:var(--txt);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:36px 24px 52px}
+header{display:flex;gap:15px;align-items:center;margin-bottom:28px}
+.mark{width:44px;height:44px;border:1px solid #6f5735;display:grid;place-items:center;border-radius:12px;color:var(--gold);font-size:15px;font-weight:750;letter-spacing:.05em;background:#2e261d}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,31px);line-height:1.2}h2{font-size:16px}.subtitle,.hint{color:var(--muted)}.subtitle{margin-top:5px}
+.grid{display:grid;grid-template-columns:342px minmax(0,1fr);gap:18px;align-items:start}.panel{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);min-width:0;padding:19px}
+.field{display:flex;flex-direction:column;gap:7px;margin-top:17px}.field>label,.label{font-weight:600;color:#e5e2dc}.hint{font-size:12px;overflow-wrap:anywhere}
+button,select,input{font:inherit}button,select,input[type=text]{min-height:40px;border:1px solid var(--line);border-radius:8px;color:var(--txt);background:#141820;padding:8px 10px;width:100%}
+button{cursor:pointer;font-weight:650;transition:border-color .15s,background .15s}button:hover:not(:disabled){background:#2c3543;border-color:#6a7280}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default;opacity:.45}.primary{background:var(--gold);color:var(--ink);border-color:transparent}.primary:hover:not(:disabled){background:#ffdc99;border-color:transparent}
+.upload{border:1px dashed #5c6270;display:block;padding:15px;background:#181d25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upload:hover:not(:disabled),.upload.drag{border-color:var(--gold);background:#282721}
+#source-file{display:none}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .field{min-width:0}
+.slider{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:10px;font-size:12px;color:var(--muted)}input[type=range]{width:100%;accent-color:var(--gold)}
+.hidden,[hidden]{display:none!important}
+.preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}.preview-head output{font-size:12px;color:var(--muted);white-space:nowrap}
+.stage{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border:1px solid #303744;background:#101319;border-radius:10px}
+canvas{display:block;width:100%;height:100%;object-fit:contain}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:12px;color:#a8b1c0;pointer-events:none}.empty svg{margin:auto;color:#7e899a}
+.jobs-panel{margin-top:18px}.jobs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:7px}
+.jobs li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:10px;align-items:center;background:#151a22;border:1px solid #2f3541;border-radius:8px;padding:7px}
+.jobs img{width:74px;height:42px;object-fit:contain;background:#0c0f15;border-radius:4px}.jobs strong,.jobs small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jobs small{color:var(--muted);font-size:11px}.jobs button{width:auto;min-height:33px;padding:5px 8px}
+.export{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}.export button{white-space:nowrap}.export .field{margin-top:13px}
+#status{min-height:18px;margin-top:9px}.error{color:#ffb7ad}.success{color:#b4e6be}footer{margin-top:15px;color:var(--muted);font-size:12px}
+@media(max-width:750px){main{padding:23px 14px 36px}.grid{grid-template-columns:1fr}header{margin-bottom:20px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark" aria-hidden="true">III</div><div><h1>战锤 III 载入图工坊</h1><p class="subtitle">导入图片，在本地生成独立的载入图 Mod。</p></div></header>
+<div class="grid">
+<section class="panel" aria-labelledby="settings-title">
+  <h2 id="settings-title">替换设置</h2>
+  <div class="field">
+    <label for="target">载入场景</label>
+    <select id="target"></select>
+    <p id="target-note" class="hint"></p>
+    <input type="text" id="custom" placeholder="ui/loading_ui/load_images/example.png" aria-label="包内 PNG 路径" spellcheck="false" hidden>
+  </div>
+  <div class="field">
+    <span class="label">源图</span>
+    <input type="file" id="source-file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+    <button type="button" class="upload" id="choose">选择或拖入图片</button>
+    <p class="hint" id="source-info">支持 PNG、JPG、WebP</p>
+  </div>
+  <div class="two">
+    <div class="field"><label for="size">输出尺寸</label><select id="size">
+      <option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option><option value="3840x2160">3840 × 2160</option><option value="2560x1080">2560 × 1080</option><option value="source">保留源图尺寸</option>
+    </select></div>
+    <div class="field"><label for="mode">画面适配</label><select id="mode">
+      <option value="cover">铺满并裁切</option><option value="contain">完整保留</option><option value="stretch">拉伸铺满</option>
+    </select></div>
+  </div>
+  <div class="field" id="position" hidden>
+    <label class="slider" for="pos-x">左右<input id="pos-x" type="range" min="0" max="100" value="50"></label>
+    <label class="slider" for="pos-y">上下<input id="pos-y" type="range" min="0" max="100" value="50"></label>
+  </div>
+  <div class="field"><button type="button" id="add" class="primary" disabled>加入替换列表</button></div>
+</section>
+<div>
+  <section class="panel" aria-labelledby="preview-title">
+    <div class="preview-head"><h2 id="preview-title">载入图预览</h2><output id="dimensions">1920 × 1080</output></div>
+    <div class="stage" id="stage">
+      <canvas id="preview" width="800" height="450" aria-label="输出载入图预览"></canvas>
+      <div class="empty" id="empty"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.4"/><path d="m4 17 5-5 3 3 3-5 5 7"/></svg><span>选择一张图片开始预览</span></div>
+    </div>
+  </section>
+  <section class="panel jobs-panel" aria-labelledby="jobs-title">
+    <div class="preview-head"><h2 id="jobs-title">替换列表</h2><output id="count">0 张</output></div>
+    <p class="hint" id="jobs-empty">加入图片后，可以继续为其他场景选图。</p>
+    <ul class="jobs" id="jobs"></ul>
+    <div class="export">
+      <div class="field"><label for="filename">Mod 文件名</label><input id="filename" type="text" value="my_wh3_loading_screens" maxlength="70" spellcheck="false"></div>
+      <button type="button" id="download" disabled>生成 .pack</button>
+    </div>
+    <p class="hint" role="status" id="status"></p>
+  </section>
+</div>
+</div>
+<footer>把生成的 .pack 放入游戏安装目录的 data 文件夹，再在启动器中启用。引用同一张原版背景的场景会一起替换。所有图片处理均在本地完成。</footer>
+</main>
+<script>
+"use strict";
+const presets = [{"name": "战役背景", "items": [{"path": "ui/loading_ui/load_images/campaign_beastmen1.png", "label": "野兽人"}, {"path": "ui/loading_ui/load_images/campaign_bhashiva1.png", "label": "Bhashiva"}, {"path": "ui/loading_ui/load_images/campaign_bretonnia1.png", "label": "巴托尼亚"}, {"path": "ui/loading_ui/load_images/campaign_cathay1.png", "label": "震旦"}, {"path": "ui/loading_ui/load_images/campaign_champions1.png", "label": "Champions"}, {"path": "ui/loading_ui/load_images/campaign_chaos1.png", "label": "混沌勇士"}, {"path": "ui/loading_ui/load_images/campaign_chaos_dwarfs1.png", "label": "混沌矮人"}, {"path": "ui/loading_ui/load_images/campaign_chaos_host_of_the_triplets1.png", "label": "Chaos Host Of The Triplets"}, {"path": "ui/loading_ui/load_images/campaign_daemons1.png", "label": "混沌恶魔"}, {"path": "ui/loading_ui/load_images/campaign_dark_elves1.png", "label": "黑暗精灵"}, {"path": "ui/loading_ui/load_images/campaign_dwarfs1.png", "label": "矮人"}, {"path": "ui/loading_ui/load_images/campaign_empire1.png", "label": "帝国"}, {"path": "ui/loading_ui/load_images/campaign_empire_middenland1.png", "label": "Empire Middenland"}, {"path": "ui/loading_ui/load_images/campaign_greenskins1.png", "label": "绿皮"}, {"path": "ui/loading_ui/load_images/campaign_high_elves1.png", "label": "高等精灵"}, {"path": "ui/loading_ui/load_images/campaign_khorne1.png", "label": "恐虐"}, {"path": "ui/loading_ui/load_images/campaign_kislev1.png", "label": "基斯里夫"}, {"path": "ui/loading_ui/load_images/campaign_lizardmen1.png", "label": "蜥蜴人"}, {"path": "ui/loading_ui/load_images/campaign_norsca1.png", "label": "诺斯卡"}, {"path": "ui/loading_ui/load_images/campaign_nurgle1.png", "label": "纳垢"}, {"path": "ui/loading_ui/load_images/campaign_ogre_kingdoms1.png", "label": "食人魔王国"}, {"path": "ui/loading_ui/load_images/campaign_skaven1.png", "label": "斯卡文鼠人"}, {"path": "ui/loading_ui/load_images/campaign_skaven_clan_scruten1.png", "label": "Skaven Clan Scruten"}, {"path": "ui/loading_ui/load_images/campaign_slaanesh1.png", "label": "色孽"}, {"path": "ui/loading_ui/load_images/campaign_tomb_kings1.png", "label": "古墓王"}, {"path": "ui/loading_ui/load_images/campaign_tzeentch1.png", "label": "奸奇"}, {"path": "ui/loading_ui/load_images/campaign_undead_legions1.png", "label": "亡灵军团"}, {"path": "ui/loading_ui/load_images/campaign_vampire_coast1.png", "label": "吸血鬼海岸"}, {"path": "ui/loading_ui/load_images/campaign_vampire_coast2.png", "label": "吸血鬼海岸 · 2"}, {"path": "ui/loading_ui/load_images/campaign_vampire_counts1.png", "label": "吸血鬼伯爵"}, {"path": "ui/loading_ui/load_images/campaign_vampire_lahmian_sisterhood1.png", "label": "Vampire Lahmian Sisterhood"}, {"path": "ui/loading_ui/load_images/campaign_wood_elves1.png", "label": "木精灵"}]}, {"name": "战斗与特殊场景", "items": [{"path": "ui/skins/default/battle_land_1.png", "label": "默认陆战背景"}, {"path": "ui/loading_ui/load_images/mom_portal1.png", "label": "混沌魔域传送门"}, {"path": "ui/loading_ui/load_images/trials_1.png", "label": "试炼载入背景"}]}];
+const get = id => document.getElementById(id);
+const target = get("target"), custom = get("custom"), fileInput = get("source-file");
+const preview = get("preview"), stage = get("stage");
+const jobs = new Map();
+let bitmap = null, fileName = "", loadSequence = 0, busy = false;
+const encoder = new TextEncoder();
+
+function targetPath() {
+  const path = (target.value === "custom" ? custom.value : target.value)
+    .trim().replace(/\\/g, "/").toLowerCase();
+  if (!/^ui\/(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+\.png$/.test(path)) {
+    throw new Error("请输入以 ui/ 开头的包内 PNG 路径。");
+  }
+  return path;
+}
+function dims() {
+  if (get("size").value === "source") return bitmap
+    ? [bitmap.width, bitmap.height] : [1920,1080];
+  return get("size").value.split("x").map(Number);
+}
+function setStatus(message, kind = "") {
+  const el = get("status");
+  el.textContent = message;
+  el.className = "hint " + kind;
+}
+function updateTarget() {
+  custom.hidden = target.value !== "custom";
+  get("target-note").textContent = target.value === "custom"
+    ? "填入从原版资源或 RPFM 核对过的包内路径。"
+    : target.value === "ui/skins/default/battle_land_1.png"
+      ? "替换界面引用的默认陆战背景，带独立背景的战斗可能继续使用自己的图片。"
+      : "共享这张原版背景的阵营会一起替换。" ;
+}
+function draw(canvas, width, height) {
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext("2d", {alpha:false});
+  ctx.fillStyle = "#101319";
+  ctx.fillRect(0,0,width,height);
+  if (!bitmap) return;
+  ctx.imageSmoothingQuality = "high";
+  const mode = get("mode").value;
+  if (mode === "stretch") {
+    ctx.drawImage(bitmap,0,0,width,height);
+    return;
+  }
+  const scale = (mode === "cover" ? Math.max : Math.min)(width/bitmap.width,height/bitmap.height);
+  const w = bitmap.width*scale, h = bitmap.height*scale;
+  const x = mode === "cover" ? Number(get("pos-x").value)/100 : .5;
+  const y = mode === "cover" ? Number(get("pos-y").value)/100 : .5;
+  ctx.drawImage(bitmap, (width-w)*x, (height-h)*y, w, h);
+}
+function updatePreview() {
+  const [w,h] = dims();
+  const scale = Math.min(1,960/Math.max(w,h));
+  stage.style.aspectRatio = w + " / " + h;
+  draw(preview,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));
+  get("dimensions").textContent = w + " × " + h;
+  get("empty").hidden = Boolean(bitmap);
+  get("add").disabled = !bitmap || busy;
+  get("position").hidden = !bitmap || get("mode").value !== "cover" || get("size").value === "source";
+}
+async function openImage(file) {
+  if (!file || busy) return;
+  const sequence = ++loadSequence;
+  try {
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name)) throw new Error("请选择 PNG、JPG 或 WebP 图片。");
+    const loaded = await createImageBitmap(file);
+    if (sequence !== loadSequence) { loaded.close(); return; }
+    if (bitmap) bitmap.close();
+    bitmap = loaded; fileName = file.name;
+    get("source-info").textContent = fileName + " · " + loaded.width + " × " + loaded.height;
+    get("choose").textContent = fileName;
+    get("pos-x").value = get("pos-y").value = 50;
+    setStatus(""); updatePreview();
+  } catch (error) {
+    if (sequence === loadSequence) setStatus(error.message || "无法读取图片。", "error");
+  }
+}
+function canvasBlob(canvas) {
+  return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob)
+    : reject(new Error("浏览器无法生成 PNG。")), "image/png"));
+}
+function renderJobs() {
+  const list = get("jobs");
+  list.replaceChildren();
+  get("count").textContent = jobs.size + " 张";
+  get("jobs-empty").hidden = jobs.size > 0;
+  get("download").disabled = !jobs.size || busy;
+  for (const [path,job] of jobs) {
+    const li=document.createElement("li"), thumb=document.createElement("img");
+    thumb.src=job.url; thumb.alt="";
+    const info=document.createElement("div"), name=document.createElement("strong"), details=document.createElement("small");
+    name.textContent=job.label;
+    details.textContent=job.width+" × "+job.height+" · "+path;
+    li.title=path;
+    info.append(name,details);
+    const remove=document.createElement("button");
+    remove.type="button"; remove.textContent="移除";
+    remove.setAttribute("aria-label","移除 "+job.label);
+    remove.addEventListener("click",() => {
+      URL.revokeObjectURL(job.url); jobs.delete(path); renderJobs(); setStatus("");
+    });
+    li.append(thumb,info,remove); list.append(li);
+  }
+}
+async function addReplacement() {
+  if (!bitmap || busy) return;
+  try {
+    const path=targetPath();
+    const [width,height]=dims();
+    if (width>8192 || height>8192 || width*height>24_000_000) {
+      throw new Error("源图尺寸过大，请选择较小的输出尺寸。");
+    }
+    const label=target.value === "custom" ? path.split("/").at(-1) : target.selectedOptions[0].text;
+    busy=true;
+    get("add").disabled = get("download").disabled = true;
+    const full=document.createElement("canvas"); draw(full,width,height);
+    const blob=await canvasBlob(full);
+    full.width=full.height=1;
+    const old=jobs.get(path);
+    if (old) URL.revokeObjectURL(old.url);
+    jobs.set(path,{blob, url:URL.createObjectURL(blob),label,width,height});
+    setStatus(old ? "已更新同一场景的替换图。" : "已加入替换列表。","success");
+  } catch(error) {
+    setStatus(error.message,"error");
+  } finally {
+    busy=false; renderJobs(); updatePreview();
+  }
+}
+function makePack(replacements) {
+  if (!replacements.size) throw new Error("请先加入替换图片。");
+  const rows=[...replacements].sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+  const names=rows.map(([name])=>encoder.encode(name.replace(/\//g,"\\")));
+  const length=names.reduce((sum,path)=>sum+path.length+6,0);
+  const header=new Uint8Array(28);
+  header.set(encoder.encode("PFH5"));
+  const head=new DataView(header.buffer);
+  head.setUint32(4,3,true); // Mod pack type.
+  head.setUint32(16,rows.length,true);
+  head.setUint32(20,length,true);
+  const index=new Uint8Array(length), fields=new DataView(index.buffer);
+  let offset=0;
+  for (const [i,name] of names.entries()) {
+    const size=rows[i][1].blob.size;
+    if (!size || size>0xffffffff) throw new Error("PNG 文件大小不受支持。");
+    fields.setUint32(offset,size,true);
+    index.set(name,offset+5); // Compression flag and path terminator stay zero.
+    offset+=name.length+6;
+  }
+  return new Blob([header,index,...rows.map(([,entry])=>entry.blob)],{type:"application/octet-stream"});
+}
+function downloadPack() {
+  if (busy || !jobs.size) return;
+  try {
+    const stem=get("filename").value.trim().replace(/\.pack$/i,"");
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,69}$/.test(stem))
+      throw new Error("文件名请使用英文字母、数字、连字符或下划线，并以字母或数字开头。");
+    const url=URL.createObjectURL(makePack(jobs));
+    const a=document.createElement("a");
+    a.href=url; a.download=stem+".pack";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+    setStatus("已生成 "+stem+".pack，包含 "+jobs.size+" 张替换图。","success");
+  } catch(error) { setStatus(error.message,"error"); }
+}
+for (const group of presets) {
+  const options=document.createElement("optgroup"); options.label=group.name;
+  for (const item of group.items) options.append(new Option(item.label,item.path));
+  target.append(options);
+}
+target.append(new Option("自定义包内 PNG 路径","custom"));
+target.value="ui/loading_ui/load_images/campaign_high_elves1.png";
+target.addEventListener("change",updateTarget);
+get("choose").addEventListener("click",()=>fileInput.click());
+fileInput.addEventListener("change",()=>{openImage(fileInput.files[0]); fileInput.value="";});
+for (const zone of [get("choose"),stage]) {
+  zone.addEventListener("dragover",event=>{event.preventDefault();get("choose").classList.add("drag");});
+  zone.addEventListener("dragleave",()=>get("choose").classList.remove("drag"));
+  zone.addEventListener("drop",event=>{
+    event.preventDefault();get("choose").classList.remove("drag");openImage(event.dataTransfer.files[0]);
+  });
+}
+for (const id of ["size","mode","pos-x","pos-y"]) get(id).addEventListener("input",updatePreview);
+get("add").addEventListener("click",addReplacement);
+get("download").addEventListener("click",downloadPack);
+updateTarget(); updatePreview(); renderJobs();
+</script>
+</body>
+</html>
