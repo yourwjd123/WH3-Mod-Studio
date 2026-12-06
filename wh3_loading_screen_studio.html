@@ -82,6 +82,7 @@ main{max-width:1536px}
 .unit-actions button{width:auto;font-size:12px}
 .effect-control input[type=checkbox]{min-height:0;accent-color:var(--gold);justify-self:end;width:17px;height:17px}
 .effect-group{font-size:13px;color:var(--gold);margin:15px 0 1px}
+.mode-warning{margin:10px 0;padding:8px 10px;border:1px solid #89624c;border-radius:6px;color:#f6cd9d;font-size:13px}
 
 </style>
 </head>
@@ -140,7 +141,7 @@ main{max-width:1536px}
       <div id="edit-ranged" hidden>
         <h3>远程属性</h3>
         <div class="stat-grid" id="ranged-fields"></div>
-        <p class="hint roster-note">射击精度取自单位原版数据。读取值为只读时，可在「单位加成效果」中查看所在军队的精度加成。</p>
+        <p class="hint roster-note">射击精度、弹丸散布和校准参数分别编辑。战役模式也可设置所在军队的精度加成。</p>
       </div>
       <div id="edit-effects" hidden>
         <h3>单位加成效果</h3>
@@ -151,7 +152,14 @@ main{max-width:1536px}
   </section>
   <aside class="panel" aria-labelledby="changes-title">
     <h2 id="changes-title">改动预览</h2>
-    <p class="hint roster-note">仅限玩家的单人战役，含战役内战斗。</p>
+    <label class="field">单位导出模式
+      <select id="export-mode">
+        <option value="campaign">仅单人战役</option>
+        <option value="data">修改游戏数据</option>
+      </select>
+    </label>
+    <p class="hint roster-note" id="mode-description">单位改动仅对玩家的单人战役生效，含战役内战斗。</p>
+    <p class="mode-warning" id="mode-warning" role="note" hidden>游戏数据改动会影响使用同一单位的玩家与 AI。使用改过的数据参加联机对战可能造成数据校验失败，也可能被判定为作弊。</p>
     <p class="hint roster-note" id="changes-count">尚无改动</p>
     <div id="change-preview" class="change-preview"></div>
     <label class="field">Mod 文件名<input type="text" id="unit-file" value="my_wh3_units" maxlength="70" spellcheck="false"></label>
@@ -205,6 +213,7 @@ main{max-width:1536px}
     <p class="hint" id="jobs-empty">加入图片后，可以继续为其他场景选图。</p>
     <ul class="jobs" id="jobs"></ul>
     <label class="studio-check"><input type="checkbox" id="loading-combine">合并单位属性与加成</label>
+    <p class="mode-warning" id="loading-mode-warning" role="note" hidden>此包将包含单位游戏数据改动。用于联机对战可能被判定为作弊。</p>
     <div class="export">
       <div class="field"><label for="filename">Mod 文件名</label><input id="filename" type="text" value="my_wh3_loading_screens" maxlength="70" spellcheck="false"></div>
       <button type="button" id="download" disabled>生成 .pack</button>
@@ -410,8 +419,12 @@ updateTarget(); updatePreview(); renderJobs();
 (() => {
   "use strict";
   const offline = !["http:","https:"].includes(location.protocol);
-  const attributes = new Map();
-  const effects = new Map();
+  const drafts = {
+    campaign:{attributes:new Map(),effects:new Map()},
+    data:{attributes:new Map(),effects:new Map()}
+  };
+  let mode = "campaign";
+  let {attributes,effects} = drafts[mode];
   const collator = new Intl.Collator("zh-Hans");
   let catalog = null;
   let lookup = new Map();
@@ -431,6 +444,8 @@ updateTarget(); updatePreview(); renderJobs();
 
   const nameFor = unit => unit.name || "未找到游戏显示名";
   const modified = () => attributes.size > 0 || effects.size > 0;
+  const editableFields = (unit, scope=mode) => unit?.[scope === "data" ? "data_editable" : "editable"] || [];
+  const editableEffects = (unit, scope=mode) => unit?.[scope === "data" ? "data_effects" : "effects"] || [];
   function message(id,text,error=false) {
     const node = get(id);
     node.textContent = text;
@@ -543,18 +558,19 @@ updateTarget(); updatePreview(); renderJobs();
 
   function renderAttributes(unit,target,fields) {
     const grid = get(target);
-    const nodes = ["属性","原版值","战役目标值"].map(text => element("span",text,"column"));
+    const nodes = ["属性","原版值",mode === "data" ? "修改值" : "战役目标值"].map(text => element("span",text,"column"));
     for (const field of fields) {
       const original = unit.values[field];
       const [label,,,min,max] = catalog.fields[field];
       const value = attributes.get(unit.id)?.[field];
-      if (!unit.editable.includes(field)) {
+      if (!editableFields(unit).includes(field)) {
         const note = element("span","只读","hint");
-        note.title = "当前没有可确认只对该单位生效的单人战役改法。";
+        note.title = mode === "data" ? unit.data_field_issues[field] || "当前原版数据不足。" :
+          "该字段没有可用的单人战役加成。可切换到「修改游戏数据」查看。";
         nodes.push(element("span",label),element("span",String(original)),note);
         continue;
       }
-      const input = numberInput({label,min,max,step:["range","run_speed"].includes(field) ? "any" : 1,
+      const input = numberInput({label,min,max,step:["range","run_speed","reload_time","spread","calibration_area","calibration_distance"].includes(field) ? "any" : 1,
         value:value ?? "",onInput:control => {
           const next = control.value === "" && !control.validity.badInput ? undefined : control.valueAsNumber;
           if (!control.checkValidity()) return invalidChange(control);
@@ -585,26 +601,31 @@ updateTarget(); updatePreview(); renderJobs();
       for (const [field,[label,,max,,suffix]] of rows) {
         const row = element("label",undefined,"effect-control");
         const text = element("span",label+(suffix ? "（"+suffix+"）" : ""));
-        if (!unit.effects.includes(field)) {
-          const note = element("span","不可用","hint");
-          note.title = field === "diplomacy" ? "历史版本的外交脚本曾导致崩溃，当前未开启。" :
-            field === "penetration" ? "只对兼容的单箭、单弹种弓启用。" : "当前原版数据缺少兼容的加成引用。";
-          row.append(text,note);
-        } else if (max === 1) {
-          const input = element("input");
-          input.type = "checkbox";
-          input.checked = !!effects.get(unit.id)?.[field];
-          input.setAttribute("aria-label",label);
-          input.onchange = () => editValue(effects,unit.id,field,input.checked ? 1 : 0,0);
-          row.append(text,input);
+        const native = mode === "data" && catalog.data_effects.includes(field);
+        if (!editableEffects(unit).includes(field)) {
+          const reason = (native ? unit.data_effect_issues[field] : unit.effect_issues[field]) ||
+            (field === "diplomacy" ? "外交修改暂未开放。" : "当前原版数据缺少兼容的加成引用。");
+          text.append(element("small",reason));
+          row.append(text,element("span","不可用","hint"));
         } else {
-          const input = numberInput({label,min:0,max,step:"any",value:effects.get(unit.id)?.[field] ?? "",
-            onInput:control => {
-              if (!control.checkValidity()) return invalidChange(control);
-              editValue(effects,unit.id,field,control.value === "" ? undefined : control.valueAsNumber,0);
-            }});
-          input.placeholder = "0";
-          row.append(text,input);
+          if (mode === "data") text.append(element("small",native ? "写入单位游戏数据" : "单人战役加成"));
+          if (field === "penetration") text.append(element("small","作用于主武器的默认弹丸。替换弹种保留自身属性。"));
+          if (max === 1) {
+            const input = element("input");
+            input.type = "checkbox";
+            input.checked = !!effects.get(unit.id)?.[field];
+            input.setAttribute("aria-label",label);
+            input.onchange = () => editValue(effects,unit.id,field,input.checked ? 1 : 0,0);
+            row.append(text,input);
+          } else {
+            const input = numberInput({label,min:0,max,step:"any",value:effects.get(unit.id)?.[field] ?? "",
+              onInput:control => {
+                if (!control.checkValidity()) return invalidChange(control);
+                editValue(effects,unit.id,field,control.value === "" ? undefined : control.valueAsNumber,0);
+              }});
+            input.placeholder = "0";
+            row.append(text,input);
+          }
         }
         nodes.push(row);
       }
@@ -648,7 +669,7 @@ updateTarget(); updatePreview(); renderJobs();
   function applyPreset() {
     const unit = lookup.get(selected);
     if (!unit) return;
-    for (const key of unit.editable) {
+    for (const key of editableFields(unit)) {
       const original = unit.values[key];
       const fixed = catalog.preset_fields[key];
       const factor = catalog.preset_multipliers[key];
@@ -657,7 +678,7 @@ updateTarget(); updatePreview(); renderJobs();
       const [,,,min,max] = catalog.fields[key];
       editValue(attributes,unit.id,key,Math.min(max,Math.max(min,proposed)),original);
     }
-    for (const key of unit.effects) {
+    for (const key of editableEffects(unit)) {
       const value = catalog.effects[key][5];
       if (value !== null) editValue(effects,unit.id,key,value,0);
     }
@@ -683,6 +704,7 @@ updateTarget(); updatePreview(); renderJobs();
     get("reset-unit").disabled = !attributes.has(selected) && !effects.has(selected);
     const invalid = get("unit-editor").querySelector("input:invalid");
     get("unit-export").disabled = offline || exporting || !modified() || !!invalid;
+    get("export-mode").disabled = exporting;
   }
 
   async function loadCatalog() {
@@ -694,14 +716,17 @@ updateTarget(); updatePreview(); renderJobs();
     message("catalog-status","正在读取原版封包和游戏显示名称…");
     try {
       const next = await localApi("catalog",{folder,language:get("game-lang").value});
-      if (catalog && catalog.directory !== next.directory && modified() &&
+      if (catalog && catalog.directory !== next.directory &&
+          Object.values(drafts).some(draft => draft.attributes.size || draft.effects.size) &&
           !window.confirm("切换游戏目录会清除当前单位改动。继续？")) {
         message("catalog-status","已保留当前单位库和改动。");
         return;
       }
       if (catalog && catalog.directory !== next.directory) {
-        attributes.clear();
-        effects.clear();
+        for (const draft of Object.values(drafts)) {
+          draft.attributes.clear();
+          draft.effects.clear();
+        }
       }
       catalog = next;
       catalog.units.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
@@ -713,16 +738,18 @@ updateTarget(); updatePreview(); renderJobs();
       }
       for (const variants of families.values())
         variants.sort((a,b) => Number(a.mounted)-Number(b.mounted) || collator.compare(a.id,b.id));
-      for (const [unit,row] of attributes) {
-        const original = lookup.get(unit)?.values || {};
-        for (const field of Object.keys(row))
-          if (!lookup.get(unit)?.editable.includes(field) || row[field] === original[field]) delete row[field];
-        if (!Object.keys(row).length) attributes.delete(unit);
-      }
-      for (const [id,row] of effects) {
-        for (const key of Object.keys(row))
-          if (!lookup.get(id)?.effects.includes(key)) delete row[key];
-        if (!Object.keys(row).length) effects.delete(id);
+      for (const [scope,draft] of Object.entries(drafts)) {
+        for (const [id,row] of draft.attributes) {
+          const unit = lookup.get(id);
+          for (const field of Object.keys(row))
+            if (!editableFields(unit,scope).includes(field) || row[field] === unit.values[field]) delete row[field];
+          if (!Object.keys(row).length) draft.attributes.delete(id);
+        }
+        for (const [id,row] of draft.effects) {
+          for (const field of Object.keys(row))
+            if (!editableEffects(lookup.get(id),scope).includes(field)) delete row[field];
+          if (!Object.keys(row).length) draft.effects.delete(id);
+        }
       }
       catalog.factions.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
       const raceSelect = get("race-select");
@@ -765,7 +792,7 @@ updateTarget(); updatePreview(); renderJobs();
       exporting = true;
       renderChanges();
       message(output,"正在生成 .pack…");
-      const result = await localApi("compile",{token:catalog.token,name,
+      const result = await localApi("compile",{token:catalog.token,name,mode,
         attributes:Object.fromEntries(attributes),effects:Object.fromEntries(effects)});
       for (const [path,data] of Object.entries(result.files)) {
         const buffer = Uint8Array.from(atob(data),char => char.charCodeAt(0));
@@ -811,7 +838,22 @@ updateTarget(); updatePreview(); renderJobs();
   get("variant-select").onchange = event => { selected = event.target.value; renderList(); renderEditor(); };
   get("reset-unit").onclick = () => { attributes.delete(selected); effects.delete(selected); renderEditor(); };
   get("apply-preset").onclick = applyPreset;
+  get("export-mode").onchange = event => {
+    mode = event.target.value;
+    ({attributes,effects} = drafts[mode]);
+    get("mode-warning").hidden = mode !== "data";
+    syncLoadingWarning();
+    get("mode-description").textContent = mode === "data" ?
+      "基础属性和标为「写入单位游戏数据」的效果可影响自定义战斗。两种模式的改动分别保留。" :
+      "单位改动仅对玩家的单人战役生效，含战役内战斗。";
+    message("unit-export-status","");
+    renderEditor();
+  };
   get("unit-export").onclick = () => exportUnits();
+  function syncLoadingWarning() {
+    get("loading-mode-warning").hidden = mode !== "data" || !get("loading-combine").checked;
+  }
+  get("loading-combine").onchange = syncLoadingWarning;
   get("download").onclick = () => get("loading-combine").checked ? exportUnits(true) : downloadPack();
 
   if (offline) {
