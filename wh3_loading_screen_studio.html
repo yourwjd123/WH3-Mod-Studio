@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <title>战锤 3 Mod 工作台</title>
 <style>
 :root{color-scheme:dark;--bg:#11141a;--panel:#1b2029;--sub:#242b36;--line:#373d47;--txt:#f0ede5;--muted:#adb4c1;--gold:#edc883;--gold-dark:#e5b561;--ink:#241809;--radius:15px}
@@ -70,6 +70,18 @@ main{max-width:1536px}
 #unit-more{margin-top:8px}
 @media(max-width:1060px){.studio-grid{grid-template-columns:minmax(185px,.95fr) minmax(0,2fr)}.studio-grid>aside:last-child{grid-column:1/-1}}
 @media(max-width:700px){.studio-grid{grid-template-columns:1fr}.unit-list{max-height:37vh}.studio-header{gap:6px}.studio-tabs{gap:5px}}
+.unit-list details{min-width:0}
+.unit-list summary{cursor:pointer;color:var(--gold);padding:7px 2px}
+.unit-group{display:grid;gap:5px}
+.unit-group small{margin-top:3px}
+.editor-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px}
+.card-preview{width:78px;margin:0;display:grid;place-items:center;min-height:74px;background:#171719;border:1px solid var(--line);border-radius:6px}
+.card-preview[hidden]{display:none}
+.card-preview img{display:block;max-width:100%;max-height:120px;object-fit:contain}
+.unit-actions{display:flex;gap:8px;flex-wrap:wrap}
+.unit-actions button{width:auto;font-size:12px}
+.effect-control input[type=checkbox]{min-height:0;accent-color:var(--gold);justify-self:end;width:17px;height:17px}
+.effect-group{font-size:13px;color:var(--gold);margin:15px 0 1px}
 
 </style>
 </head>
@@ -78,8 +90,8 @@ main{max-width:1536px}
 <header class="studio-header">
   <div class="studio-brand"><span class="mark" aria-hidden="true">III</span><h1>战锤 3 Mod 工作台</h1></div>
   <nav class="studio-tabs" aria-label="工作台页面">
-    <button type="button" data-page="attributes" aria-pressed="true">兵种属性</button>
-    <button type="button" data-page="effects" aria-pressed="false">兵种加成效果</button>
+    <button type="button" data-page="attributes" aria-pressed="true">单位属性</button>
+    <button type="button" data-page="effects" aria-pressed="false">单位加成效果</button>
     <button type="button" data-page="loading" aria-pressed="false">载入图</button>
   </nav>
   <button type="button" id="game-setup">选择游戏目录</button>
@@ -92,43 +104,59 @@ main{max-width:1536px}
     <label>显示名称 <select id="game-lang"><option value="zh">简体中文优先</option><option value="en">英语优先</option></select></label>
     <button type="button" id="game-load" class="primary">读取原版</button>
   </div>
-  <p id="catalog-status" class="hint" role="status">从本机游戏读取兵种、派系与本地化名称。</p>
+  <p id="catalog-status" class="hint" role="status">从本机游戏读取单位、派系与本地化名称。</p>
 </section>
 <div class="studio-grid" id="unit-workspace">
   <aside class="panel" aria-labelledby="unit-library">
-    <h2 id="unit-library">兵种库</h2>
+    <h2 id="unit-library">单位库</h2>
     <label class="field">按名称或内部 ID 搜索<input type="text" id="unit-search" placeholder="阿瓦隆姐妹" autocomplete="off"></label>
-    <label class="field">派系<select id="faction-select"><option value="">全部派系</option></select></label>
-    <p class="hint roster-note">派系按军团组与自定义战斗资料筛选。实际招募条件以战役为准。</p>
+    <label class="field">种族<select id="race-select"><option value="">全部种族</option></select></label>
+    <label class="field">阵营<select id="faction-select"><option value="">全部阵营</option></select></label>
     <p id="unit-count" class="hint"></p>
-    <div class="unit-list" id="unit-list" role="group" aria-label="兵种"></div>
-    <button type="button" id="unit-more" hidden>显示更多</button>
+    <div class="unit-list" role="group" aria-label="单位">
+      <details open><summary id="troop-summary">兵种单位</summary><div id="troop-list" class="unit-group"></div><button type="button" id="troop-more" hidden>显示更多兵种</button></details>
+      <details open><summary id="hero-summary">英雄单位</summary><div id="hero-list" class="unit-group"></div><button type="button" id="hero-more" hidden>显示更多英雄</button></details>
+    </div>
   </aside>
   <section class="panel studio-editor" aria-labelledby="edit-title">
-    <div id="unit-editor-empty"><h2>编辑兵种</h2><p class="hint roster-note">读取游戏数据后，在兵种库中选择兵种。</p></div>
+    <div id="unit-editor-empty"><h2>编辑单位</h2><p class="hint roster-note">读取游戏数据后，在单位库中选择单位。</p></div>
     <div id="unit-editor" hidden>
-      <h2 id="edit-title"></h2>
-      <div class="unit-id"><span>内部 ID</span><code id="edit-id"></code></div>
-      <p class="hint" id="edit-note"></p>
+      <div class="editor-heading">
+        <div><h2 id="edit-title"></h2>
+          <div class="unit-id"><span>内部 ID</span><code id="edit-id"></code></div>
+          <label id="variant-control" class="field" hidden>形态 <select id="variant-select"></select></label>
+        </div>
+        <figure id="card-preview" class="card-preview" hidden><img id="unit-card" alt="原版单位卡图"></figure>
+      </div>
+      <div class="unit-actions">
+        <button type="button" id="apply-preset">套用阿瓦隆姐妹 v0.12 预设</button>
+        <button type="button" id="reset-unit" disabled>清除此形态改动</button>
+      </div>
       <div id="edit-attributes">
         <h3>基础属性</h3>
         <div class="stat-grid" id="attribute-fields"></div>
-        <p class="hint roster-note">基础属性会作用于使用同一兵种的玩家与 AI。远程属性针对主弹丸。</p>
+        <p class="hint roster-note">目标值以原版为基准，游戏仍会计算难度、技能与其他加成。</p>
+      </div>
+      <div id="edit-ranged" hidden>
+        <h3>远程属性</h3>
+        <div class="stat-grid" id="ranged-fields"></div>
+        <p class="hint roster-note">射击精度取自单位原版数据。读取值为只读时，可在「单位加成效果」中查看所在军队的精度加成。</p>
       </div>
       <div id="edit-effects" hidden>
-        <h3>兵种加成效果</h3>
+        <h3>单位加成效果</h3>
         <div id="effect-fields"></div>
-        <p class="hint roster-note">战役玩家军队含该兵种时生效。相同兵种的多支部队不重复叠加。军队级加成按已满足条件的最高值生效。</p>
+        <p class="hint roster-note">军队或阵营含所选单位时触发对应效果。同类效果取当前符合条件的最高值。</p>
       </div>
     </div>
   </section>
   <aside class="panel" aria-labelledby="changes-title">
     <h2 id="changes-title">改动预览</h2>
+    <p class="hint roster-note">仅限玩家的单人战役，含战役内战斗。</p>
     <p class="hint roster-note" id="changes-count">尚无改动</p>
     <div id="change-preview" class="change-preview"></div>
     <label class="field">Mod 文件名<input type="text" id="unit-file" value="my_wh3_units" maxlength="70" spellcheck="false"></label>
     <label class="studio-check"><input type="checkbox" id="unit-combine">合并载入图</label>
-    <button class="primary" type="button" id="unit-export" disabled>导出兵种 .pack</button>
+    <button class="primary" type="button" id="unit-export" disabled>导出单位 .pack</button>
     <p id="unit-export-status" class="hint roster-note" role="status"></p>
   </aside>
 </div>
@@ -176,7 +204,7 @@ main{max-width:1536px}
     <div class="preview-head"><h2 id="jobs-title">替换列表</h2><output id="count">0 张</output></div>
     <p class="hint" id="jobs-empty">加入图片后，可以继续为其他场景选图。</p>
     <ul class="jobs" id="jobs"></ul>
-    <label class="studio-check"><input type="checkbox" id="loading-combine">合并兵种属性与加成</label>
+    <label class="studio-check"><input type="checkbox" id="loading-combine">合并单位属性与加成</label>
     <div class="export">
       <div class="field"><label for="filename">Mod 文件名</label><input id="filename" type="text" value="my_wh3_loading_screens" maxlength="70" spellcheck="false"></div>
       <button type="button" id="download" disabled>生成 .pack</button>
@@ -389,7 +417,8 @@ updateTarget(); updatePreview(); renderJobs();
   let lookup = new Map();
   let selected = null;
   let page = "attributes";
-  let limit = 100;
+  let limits = {troop:100,hero:100};
+  let families = new Map();
   let reading = false;
   let exporting = false;
 
@@ -430,27 +459,60 @@ updateTarget(); updatePreview(); renderJobs();
     if (!loading) renderEditor();
   }
 
+  function syncFactions() {
+    const race = get("race-select").value;
+    const select = get("faction-select");
+    const previous = select.value;
+    const factions = catalog?.factions.filter(item => !race || item.race === race) || [];
+    select.replaceChildren(new Option("全部阵营",""),...factions.map(item => new Option(item.name || item.id,item.id)));
+    if (factions.some(item => item.id === previous)) select.value = previous;
+  }
+
   function currentList() {
     const query = get("unit-search").value.trim().toLowerCase();
     const faction = get("faction-select").value;
-    return catalog?.units.filter(unit => (!faction || unit.factions.includes(faction)) &&
-      (!query || [unit.name,unit.id,unit.land].some(text => text.toLowerCase().includes(query)))) || [];
+    const race = get("race-select").value;
+    const factions = new Set(catalog?.factions.filter(item => item.race === race).map(item => item.id));
+    return (catalog?.units || []).filter(unit =>
+      (!faction ? !race || unit.factions.some(key => factions.has(key)) : unit.factions.includes(faction)) &&
+      (!query || families.get(unit.family).some(item =>
+        [item.name,item.id,item.land].some(text => text.toLowerCase().includes(query)))));
+  }
+
+  function variantLabel(unit) {
+    if (!unit.mounted) return "步行";
+    const parent = lookup.get(unit.family);
+    if (!parent || parent.id === unit.id) return "坐骑";
+    return "坐骑 · "+unit.id.slice(parent.id.length+1).replaceAll("_"," ");
   }
 
   function renderList() {
-    const filtered = currentList();
-    if (!filtered.some(unit => unit.id === selected)) selected = filtered[0]?.id || null;
-    const nodes = filtered.slice(0,limit).map(unit => {
-      const button = element("button",nameFor(unit)+(unit.renown ? " · 精英" : ""));
-      button.type = "button";
-      button.setAttribute("aria-pressed",String(unit.id === selected));
-      button.append(element("small",unit.id));
-      button.onclick = () => { selected=unit.id; renderList(); renderEditor(); };
-      return button;
-    });
-    get("unit-list").replaceChildren(...nodes);
-    get("unit-count").textContent = catalog ? `${filtered.length} 个匹配兵种` : "";
-    get("unit-more").hidden = filtered.length <= limit;
+    const matches = currentList();
+    if (!matches.some(unit => unit.id === selected)) selected = matches[0]?.id || null;
+    const rows = {troop:new Map(),hero:new Map()};
+    for (const unit of matches) {
+      const group = rows[unit.character ? "hero" : "troop"];
+      const current = group.get(unit.family);
+      if (!current || unit.family === unit.id) group.set(unit.family,unit);
+    }
+    for (const [group,items] of Object.entries(rows)) {
+      const nodes = [...items.values()].slice(0,limits[group]).map(unit => {
+        const base = lookup.get(unit.family) || unit;
+        const button = element("button",nameFor(base)+(unit.renown ? " · 精英" : unit.lord ? " · 领主" : ""));
+        button.type = "button";
+        button.setAttribute("aria-pressed",String(lookup.get(selected)?.family === unit.family));
+        button.append(element("small",base.id));
+        button.onclick = () => {
+          if (lookup.get(selected)?.family !== unit.family) selected = unit.id;
+          renderList(); renderEditor();
+        };
+        return button;
+      });
+      get(group+"-list").replaceChildren(...nodes);
+      get(group+"-summary").textContent = (group === "hero" ? "英雄单位" : "兵种单位")+(catalog ? `（${items.size}）` : "");
+      get(group+"-more").hidden = items.size <= limits[group];
+    }
+    get("unit-count").textContent = catalog ? `${rows.hero.size+rows.troop.size} 个匹配单位` : "";
   }
 
   function editValue(edits,unit,field,value,original) {
@@ -479,19 +541,23 @@ updateTarget(); updatePreview(); renderJobs();
     return input;
   }
 
-  function renderAttributes(unit) {
-    const grid = get("attribute-fields");
-    const nodes = ["属性","原版值","修改值"].map(text => element("span",text,"column"));
-    for (const [field,original] of Object.entries(unit.values)) {
+  function renderAttributes(unit,target,fields) {
+    const grid = get(target);
+    const nodes = ["属性","原版值","战役目标值"].map(text => element("span",text,"column"));
+    for (const field of fields) {
+      const original = unit.values[field];
       const [label,,,min,max] = catalog.fields[field];
       const value = attributes.get(unit.id)?.[field];
-      const input = numberInput({label,min,max,step:Number.isInteger(min) && !["range","reload_time"].includes(field) ? 1 : "any",
+      if (!unit.editable.includes(field)) {
+        const note = element("span","只读","hint");
+        note.title = "当前没有可确认只对该单位生效的单人战役改法。";
+        nodes.push(element("span",label),element("span",String(original)),note);
+        continue;
+      }
+      const input = numberInput({label,min,max,step:["range","run_speed"].includes(field) ? "any" : 1,
         value:value ?? "",onInput:control => {
           const next = control.value === "" && !control.validity.badInput ? undefined : control.valueAsNumber;
-          if (!control.checkValidity()) {
-            invalidChange(control);
-            return;
-          }
+          if (!control.checkValidity()) return invalidChange(control);
           control.classList.toggle("changed",next !== undefined && next !== original);
           editValue(attributes,unit.id,field,next,original);
         }});
@@ -509,39 +575,94 @@ updateTarget(); updatePreview(); renderJobs();
 
   function renderEffects(unit) {
     const list = get("effect-fields");
-    if (!catalog.effects_ready) {
-      list.replaceChildren(element("p","这份原版数据缺少加成表。","hint"));
-      return;
+    const nodes = [];
+    const effectsByScope = [["unit","所选单位"],["army","所在军队"],["faction","所属阵营"]];
+    for (const [scopeKey,group] of effectsByScope) {
+      const rows = Object.entries(catalog.effects).filter(([field,config]) => config[3] === scopeKey &&
+        (!catalog.ranged_effects.includes(field) || Object.hasOwn(unit.values,"range")));
+      if (!rows.length) continue;
+      nodes.push(element("h4",group,"effect-group"));
+      for (const [field,[label,,max,,suffix]] of rows) {
+        const row = element("label",undefined,"effect-control");
+        const text = element("span",label+(suffix ? "（"+suffix+"）" : ""));
+        if (!unit.effects.includes(field)) {
+          const note = element("span","不可用","hint");
+          note.title = field === "diplomacy" ? "历史版本的外交脚本曾导致崩溃，当前未开启。" :
+            field === "penetration" ? "只对兼容的单箭、单弹种弓启用。" : "当前原版数据缺少兼容的加成引用。";
+          row.append(text,note);
+        } else if (max === 1) {
+          const input = element("input");
+          input.type = "checkbox";
+          input.checked = !!effects.get(unit.id)?.[field];
+          input.setAttribute("aria-label",label);
+          input.onchange = () => editValue(effects,unit.id,field,input.checked ? 1 : 0,0);
+          row.append(text,input);
+        } else {
+          const input = numberInput({label,min:0,max,step:"any",value:effects.get(unit.id)?.[field] ?? "",
+            onInput:control => {
+              if (!control.checkValidity()) return invalidChange(control);
+              editValue(effects,unit.id,field,control.value === "" ? undefined : control.valueAsNumber,0);
+            }});
+          input.placeholder = "0";
+          row.append(text,input);
+        }
+        nodes.push(row);
+      }
     }
-    list.replaceChildren(...Object.entries(catalog.effects).map(([field,[label,,max,scope]]) => {
-      const row = element("label",undefined,"effect-control");
-      const text = element("span",label+"（%）");
-      text.append(element("small",scope === "army" ? "所在军队 · 仅玩家 · 同类取最高值" : "该兵种 · 仅玩家 · 不叠加"));
-      const input = numberInput({label,min:0,max,step:1,value:effects.get(unit.id)?.[field] ?? "",
-        onInput:control => {
-          if (!control.checkValidity()) return invalidChange(control);
-          editValue(effects,unit.id,field,control.value === "" ? undefined : control.valueAsNumber,0);
-        }});
-      input.placeholder = "0";
-      row.append(text,input);
-      return row;
-    }));
+    list.replaceChildren(...nodes);
   }
 
   function renderEditor() {
     const unit = lookup.get(selected);
     get("unit-editor-empty").hidden = !!unit;
     get("unit-editor").hidden = !unit;
-    if (!unit) return;
+    if (!unit) { renderChanges(); return; }
     get("edit-title").textContent = nameFor(unit);
     get("edit-id").textContent = unit.id;
-    get("edit-note").textContent = unit.shared_land ? "该记录与其他单位共用底层兵种，首版只开放独立的招募类属性。" :
-      unit.land !== unit.id ? "底层兵种 ID · "+unit.land : "";
+    const variants = families.get(unit.family) || [];
+    get("variant-control").hidden = variants.length < 2;
+    const variantSelect = get("variant-select");
+    variantSelect.replaceChildren(...variants.map(item => new Option(variantLabel(item),item.id)));
+    variantSelect.value = unit.id;
+    const card = get("unit-card");
+    const preview = get("card-preview");
+    const cardUrl = "/api/card?"+new URLSearchParams({token:catalog.token,unit:unit.id,faction:get("faction-select").value});
+    if (card.getAttribute("src") !== cardUrl) {
+      preview.hidden = true;
+      card.onload = () => { preview.hidden = false; };
+      card.onerror = () => { preview.hidden = true; };
+      card.src = cardUrl;
+    }
+    const ranged = Object.keys(unit.values).filter(field => catalog.ranged_fields.includes(field));
     get("edit-attributes").hidden = page !== "attributes";
+    get("edit-ranged").hidden = page !== "attributes" || !ranged.length;
     get("edit-effects").hidden = page !== "effects";
-    if (page === "attributes") renderAttributes(unit);
+    if (page === "attributes") {
+      renderAttributes(unit,"attribute-fields",Object.keys(unit.values).filter(field => !ranged.includes(field)));
+      if (ranged.length) renderAttributes(unit,"ranged-fields",ranged);
+    }
     if (page === "effects") renderEffects(unit);
     renderChanges();
+  }
+
+  function applyPreset() {
+    const unit = lookup.get(selected);
+    if (!unit) return;
+    for (const key of unit.editable) {
+      const original = unit.values[key];
+      const fixed = catalog.preset_fields[key];
+      const factor = catalog.preset_multipliers[key];
+      if (fixed === undefined && factor === undefined) continue;
+      const proposed = fixed ?? Math.round(original*factor);
+      const [,,,min,max] = catalog.fields[key];
+      editValue(attributes,unit.id,key,Math.min(max,Math.max(min,proposed)),original);
+    }
+    for (const key of unit.effects) {
+      const value = catalog.effects[key][5];
+      if (value !== null) editValue(effects,unit.id,key,value,0);
+    }
+    renderEditor();
+    message("unit-export-status","已套用当前形态支持的预设，可逐项修改。");
   }
 
   function renderChanges() {
@@ -552,11 +673,14 @@ updateTarget(); updatePreview(); renderJobs();
       rows.push(element("strong",nameFor(unit)));
       for (const [field,value] of Object.entries(attributes.get(id) || {}))
         rows.push(element("p",catalog.fields[field][0]+"  "+unit.values[field]+" → "+value));
-      for (const [field,value] of Object.entries(effects.get(id) || {}))
-        rows.push(element("p",catalog.effects[field][0]+" "+(field === "upkeep" ? "−" : "+")+value+"%"));
+      for (const [field,value] of Object.entries(effects.get(id) || {})) {
+        const [label,,max,,suffix,,direction] = catalog.effects[field];
+        rows.push(element("p",label+" "+(max === 1 ? "已开启" : (direction < 0 ? "−" : "+")+value+suffix)));
+      }
     }
-    get("changes-count").textContent = units.size ? `${units.size} 个兵种有改动` : "尚无改动";
+    get("changes-count").textContent = units.size ? `${units.size} 个单位有改动` : "尚无改动";
     get("change-preview").replaceChildren(...rows);
+    get("reset-unit").disabled = !attributes.has(selected) && !effects.has(selected);
     const invalid = get("unit-editor").querySelector("input:invalid");
     get("unit-export").disabled = offline || exporting || !modified() || !!invalid;
   }
@@ -571,8 +695,8 @@ updateTarget(); updatePreview(); renderJobs();
     try {
       const next = await localApi("catalog",{folder,language:get("game-lang").value});
       if (catalog && catalog.directory !== next.directory && modified() &&
-          !window.confirm("切换游戏目录会清除当前兵种改动。继续？")) {
-        message("catalog-status","已保留当前兵种库和改动。");
+          !window.confirm("切换游戏目录会清除当前单位改动。继续？")) {
+        message("catalog-status","已保留当前单位库和改动。");
         return;
       }
       if (catalog && catalog.directory !== next.directory) {
@@ -582,23 +706,41 @@ updateTarget(); updatePreview(); renderJobs();
       catalog = next;
       catalog.units.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
       lookup = new Map(catalog.units.map(unit => [unit.id,unit]));
+      families = new Map();
+      for (const unit of catalog.units) {
+        if (!families.has(unit.family)) families.set(unit.family,[]);
+        families.get(unit.family).push(unit);
+      }
+      for (const variants of families.values())
+        variants.sort((a,b) => Number(a.mounted)-Number(b.mounted) || collator.compare(a.id,b.id));
       for (const [unit,row] of attributes) {
         const original = lookup.get(unit)?.values || {};
         for (const field of Object.keys(row))
-          if (!Object.hasOwn(original,field) || row[field] === original[field]) delete row[field];
+          if (!lookup.get(unit)?.editable.includes(field) || row[field] === original[field]) delete row[field];
         if (!Object.keys(row).length) attributes.delete(unit);
       }
-      for (const unit of effects.keys())
-        if (!lookup.has(unit) || !catalog.effects_ready) effects.delete(unit);
-      get("faction-select").replaceChildren(new Option("全部派系",""),
-        ...catalog.factions.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id))
-          .map(faction => new Option(faction.name ? faction.name+" · "+faction.id : faction.id,faction.id)));
-      limit = 100;
+      for (const [id,row] of effects) {
+        for (const key of Object.keys(row))
+          if (!lookup.get(id)?.effects.includes(key)) delete row[key];
+        if (!Object.keys(row).length) effects.delete(id);
+      }
+      catalog.factions.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
+      const raceSelect = get("race-select");
+      const race = raceSelect.value;
+      raceSelect.replaceChildren(new Option("全部种族",""),...catalog.races
+        .sort((a,b) => collator.compare(a.name || a.id,b.name || b.id))
+        .map(item => new Option(item.name || item.id,item.id)));
+      if (catalog.races.some(item => item.id === race)) raceSelect.value = race;
+      syncFactions();
+      limits = {troop:100,hero:100};
       renderList();
       renderEditor();
-      const namesCount = catalog.units.filter(unit => unit.name).length;
-      message("catalog-status",`已读取 ${catalog.units.length} 个兵种、${catalog.factions.length} 个派系，找到 ${namesCount} 个界面名称。`+
-        (catalog.warnings.length ? " 部分表未兼容，对应属性已停用。"+catalog.warnings[0] : ""));
+      const names = catalog.units.filter(unit => unit.name).length;
+      message("catalog-status",`已读取 ${catalog.units.length} 条单位记录、${catalog.factions.length} 个阵营，找到 ${names} 个界面名称。`+
+        (catalog.hidden_custom ? ` 已过滤 ${catalog.hidden_custom} 条仅出现在自定义战斗的数据。` : "")+
+        (!catalog.found_language ? " 未读取到所选语言的本地化，已尝试回退。" : "")+
+        (!catalog.campaign_roster ? " 未读取到可用的战役阵营关联。" : "")+
+        (catalog.warnings.length ? " 部分表版本无法解析。"+catalog.warnings[0] : ""));
     } catch (error) { message("catalog-status",error.message,true); }
     finally { reading = false; get("game-load").disabled = false; }
   }
@@ -614,7 +756,7 @@ updateTarget(); updatePreview(); renderJobs();
     if (exporting) return;
     const output = fromLoading ? "status" : "unit-export-status";
     const includeLoading = fromLoading || get("unit-combine").checked;
-    if (!catalog || !modified()) return message(output,"请先读取游戏并添加兵种属性或加成改动。",true);
+    if (!catalog || !modified()) return message(output,"请先读取游戏并添加单位属性或加成改动。",true);
     if (includeLoading && !jobs.size) return message(output,"请先在载入图页加入替换图片。",true);
     if (includeLoading && busy) return message(output,"请等待载入图处理完成。",true);
     try {
@@ -658,9 +800,17 @@ updateTarget(); updatePreview(); renderJobs();
   };
   get("game-load").onclick = loadCatalog;
   get("game-path").onkeydown = event => { if (event.key === "Enter") loadCatalog(); };
-  for (const id of ["unit-search","faction-select"])
-    get(id).addEventListener("input",() => { limit=100; renderList(); renderEditor(); });
-  get("unit-more").onclick = () => { limit+=100; renderList(); };
+  for (const id of ["unit-search","race-select","faction-select"])
+    get(id).addEventListener("input",() => {
+      if (id === "race-select") syncFactions();
+      limits = {troop:100,hero:100};
+      renderList(); renderEditor();
+    });
+  for (const group of ["troop","hero"])
+    get(group+"-more").onclick = () => { limits[group]+=100; renderList(); };
+  get("variant-select").onchange = event => { selected = event.target.value; renderList(); renderEditor(); };
+  get("reset-unit").onclick = () => { attributes.delete(selected); effects.delete(selected); renderEditor(); };
+  get("apply-preset").onclick = applyPreset;
   get("unit-export").onclick = () => exportUnits();
   get("download").onclick = () => get("loading-combine").checked ? exportUnits(true) : downloadPack();
 
