@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from engine import EFFECTS, FIELDS, compile_edits, load_game
 from game_data import DATA_EFFECTS
-from recruitment import building_sources, compile_unit
+from recruitment import compile_unit
 from rules import ATTRIBUTE_PRESET, PRESET_MULTIPLIERS, RANGED, RANGED_EFFECTS
 
 ROOT = Path(__file__).resolve().parent
@@ -106,16 +106,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,view | {"token":token,"fields":FIELDS,"effects":EFFECTS,
                     "ranged_fields":sorted(RANGED),"ranged_effects":sorted(RANGED_EFFECTS),
                     "data_effects":sorted(DATA_EFFECTS),"preset_fields":ATTRIBUTE_PRESET,"preset_multipliers":PRESET_MULTIPLIERS})
-            if self.path in ("/api/compile","/api/recruitment-buildings"):
+            if self.path == "/api/compile":
                 with lock:
                     catalog = catalogs.get(payload.get("token"))
                 if catalog is None:
                     raise ValueError("请重新读取原版单位库后导出。")
-                if self.path == "/api/recruitment-buildings":
-                    faction = payload.get("faction")
-                    if not isinstance(faction, str):
-                        raise ValueError("指定的战役派系无效。")
-                    return self.reply(200,{"buildings":sorted(building_sources(catalog,faction))})
                 if payload.get("mode") == "clone":
                     files = compile_unit(catalog,payload.get("name"),payload.get("clone"),
                                          payload.get("attributes",{}),payload.get("effects",{}))
