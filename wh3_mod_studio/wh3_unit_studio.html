@@ -85,6 +85,14 @@ main{max-width:1536px}
 #card-dialog::backdrop{background:#000b}
 #card-dialog canvas{display:block;margin:auto;max-width:150px;max-height:205px;background:#141820}
 #card-dialog .unit-actions{margin-top:14px}
+.field-caption{display:flex;align-items:center;gap:6px}
+.field-help{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+  border:1px solid var(--line);border-radius:50%;color:var(--gold);font-size:11px;cursor:help}
+.field-help:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.field-help [role=tooltip]{display:none;position:absolute;z-index:5;top:100%;right:-55px;width:min(265px,72vw);
+  padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--txt);
+  box-shadow:0 4px 14px #0008;font-size:12px}
+.field-help:hover [role=tooltip],.field-help:focus [role=tooltip]{display:block}
 </style>
 </head>
 <body>
@@ -180,19 +188,29 @@ main{max-width:1536px}
   </section>
   <aside class="panel" aria-labelledby="changes-title">
     <h2 id="changes-title">改动预览</h2>
-    <label class="field">单位导出模式
+    <div class="field">
+      <div class="field-caption">
+        <label for="export-mode">单位导出模式</label>
+        <span class="field-help" tabindex="0" aria-label="导出模式说明" aria-describedby="mode-help">i
+          <span id="mode-help" role="tooltip"></span>
+        </span>
+      </div>
       <select id="export-mode">
         <option value="clone">创建新兵种 · 指定派系</option>
         <option value="campaign">仅单人战役</option>
         <option value="data">修改游戏数据</option>
       </select>
-    </label>
+    </div>
     <p class="hint roster-note" id="mode-description">从普通兵种创建独立记录，并指定派系及最低城镇等级。</p>
     <p class="mode-warning" id="mode-warning" role="note" hidden>游戏数据改动会影响使用同一单位的玩家与 AI。使用改过的数据参加联机对战可能造成数据校验失败，也可能被判定为作弊。</p>
     <div id="clone-settings">
       <label class="field">新兵种名称<input type="text" id="clone-title" maxlength="120"></label>
-      <label class="field">新兵种 ID<input type="text" id="clone-key" maxlength="80" spellcheck="false" placeholder="my_elite_archer"></label>
-      <p class="hint roster-note">更新已导出的兵种时，请沿用原 ID。</p>
+      <div class="field-caption">
+        <h3>招募权限</h3>
+        <span class="field-help" tabindex="0" aria-label="招募权限说明" aria-describedby="recruit-help">i
+          <span id="recruit-help" role="tooltip">指定名单内的派系可通过符合城镇等级的招募来源获得此兵种，AI 控制的名单内派系也有资格。前哨招募遵循游戏自身规则。</span>
+        </span>
+      </div>
       <label class="field">种族<select id="recruit-race" disabled><option value="">请选择种族</option></select></label>
       <label class="field">招募派系<select id="recruit-faction" disabled><option value="">请选择派系</option></select></label>
       <label class="field">最低城镇等级<select id="recruit-minimum">
@@ -201,6 +219,19 @@ main{max-width:1536px}
       </select></label>
       <button type="button" id="recruit-add" disabled>添加招募派系</button>
       <div id="recruit-list" class="change-preview"></div>
+      <div class="field" id="ai-preference-field">
+        <div class="field-caption">
+          <label for="ai-preference">AI 招募偏好</label>
+          <span class="field-help" tabindex="0" aria-label="AI 招募偏好说明" aria-describedby="ai-help">i
+            <span id="ai-help" role="tooltip">调整新兵种在原版 AI 编成中的质量。普通沿用模板；高和极高为待实测档位，需要模板有原版 AI 编成记录。</span>
+          </span>
+        </div>
+        <select id="ai-preference">
+          <option value="normal">普通</option>
+          <option value="high">高</option>
+          <option value="very_high">极高</option>
+        </select>
+      </div>
     </div>
     <p class="hint roster-note" id="changes-count">尚无改动</p>
     <div id="change-preview" class="change-preview"></div>
@@ -257,6 +288,13 @@ function makePack(replacements) {
   let reading = false;
   let exporting = false;
   const cloneDrafts = new Map();
+  const unitIdPattern = /^[a-z][a-z0-9_]{2,79}$/;
+  const aiPreferences = ["normal","high","very_high"];
+
+  function newUnitId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    return "unit_"+Array.from(bytes,byte => byte.toString(16).padStart(2,"0")).join("");
+  }
   let crop = null;
   let cardImportSequence = 0;
   const dataMode = scope => scope !== "campaign";
@@ -298,7 +336,7 @@ function makePack(replacements) {
     const unit = lookup.get(selected);
     if (mode !== "clone" || !unit || unit.character) return null;
     if (!cloneDrafts.has(selected))
-      cloneDrafts.set(selected,{template:selected,key:"",title:nameFor(unit),recruits:[],minimum:1,card:""});
+      cloneDrafts.set(selected,{template:selected,key:newUnitId(),title:nameFor(unit),recruits:[],minimum:1,card:"",aiPreference:"normal"});
     return cloneDrafts.get(selected);
   }
 
@@ -307,7 +345,7 @@ function makePack(replacements) {
     get("clone-settings").hidden = !settings;
     if (!settings) return;
     get("clone-title").value = settings.title;
-    get("clone-key").value = settings.key;
+    get("ai-preference").value = settings.aiPreference;
     get("recruit-minimum").value = String(settings.minimum);
     const rows = settings.recruits.map(faction => {
       const row = element("div",undefined,"recruit-row");
@@ -367,7 +405,7 @@ function makePack(replacements) {
     const project = {version:1,name:get("unit-file").value,settings,
       attributes:attributes.get(selected) || {},effects:effects.get(selected) || {}};
     saveBlob(new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),
-      (/^[a-z][a-z0-9_]{2,79}$/.test(settings.key) ? settings.key : "wh3-unit")+".wh3studio.json");
+      settings.key+".wh3studio.json");
     message("project-status","工程已保存。");
   }
 
@@ -391,7 +429,8 @@ function makePack(replacements) {
       const factionIds = new Set(catalog.factions.map(item => item.id));
       if (project?.version !== 1 || !unit || unit.character ||
           typeof settings.title !== "string" || settings.title.length > 120 ||
-          typeof settings.key !== "string" || settings.key.length > 80 ||
+          typeof settings.key !== "string" || (settings.key !== "" && !unitIdPattern.test(settings.key)) ||
+          (settings.aiPreference !== undefined && !aiPreferences.includes(settings.aiPreference)) ||
           !Array.isArray(settings.recruits) || settings.recruits.length > 100 ||
           new Set(settings.recruits).size !== settings.recruits.length ||
           settings.recruits.some(id => !factionIds.has(id)) ||
@@ -401,6 +440,8 @@ function makePack(replacements) {
         throw new Error("工程格式无效，或模板／派系在当前原版数据中不可用。");
       const nextAttributes = projectEdits(project.attributes,unit.data_editable);
       const nextEffects = projectEdits(project.effects,unit.data_effects);
+      settings.key ||= newUnitId();
+      settings.aiPreference ??= "normal";
       cloneDrafts.set(unit.id,settings);
       for (const [map,values] of [[drafts.clone.attributes,nextAttributes],[drafts.clone.effects,nextEffects]]) {
         map.delete(unit.id);
@@ -703,7 +744,7 @@ function makePack(replacements) {
     const invalid = get("unit-editor").querySelector("input:invalid");
     const clone = cloneSettings();
     const ready = mode === "clone"
-      ? clone && /^[a-z][a-z0-9_]{2,79}$/.test(clone.key) && clone.title.trim() && clone.recruits.length
+      ? clone && unitIdPattern.test(clone.key) && clone.title.trim() && clone.recruits.length
       : modified();
     get("unit-export").disabled = offline || exporting || !ready || !!invalid;
     get("export-mode").disabled = exporting;
@@ -886,13 +927,16 @@ function makePack(replacements) {
     renderRecruitment();
     renderChanges();
   };
-  for (const [id,field] of [["clone-title","title"],["clone-key","key"]]) {
-    get(id).oninput = event => {
-      const settings = cloneSettings();
-      if (settings) settings[field] = event.target.value;
-      renderChanges();
-    };
-  }
+  get("clone-title").oninput = event => {
+    const settings = cloneSettings();
+    if (settings) settings.title = event.target.value;
+    renderChanges();
+  };
+  get("ai-preference").onchange = event => {
+    const settings = cloneSettings();
+    if (settings) settings.aiPreference = event.target.value;
+    renderChanges();
+  };
   get("export-mode").onchange = event => {
     mode = event.target.value;
     ({attributes,effects} = drafts[mode]);
@@ -902,6 +946,11 @@ function makePack(replacements) {
       clone:"选择招募派系与最低城镇等级，由工作台生成招募记录。",
       data:"基础属性和写入单位游戏数据的效果会应用于现有单位。",
       campaign:"单位改动仅对玩家的单人战役生效，含战役内战斗。"
+    }[mode];
+    get("mode-help").textContent = {
+      clone:"基础属性和写入数据库的特性随新兵种生效。战役脚本发放的加成仅对单人战役中的玩家方生效。",
+      data:"玩家和 AI 使用该原版兵种时都会读到改后的游戏数据。战役脚本发放的加成仍仅对单人战役中的玩家方生效。",
+      campaign:"通过战役脚本发放支持的属性与加成，仅对单人战役中的玩家方生效。"
     }[mode];
     message("unit-export-status","");
     renderList();
