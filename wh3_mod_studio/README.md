@@ -23,3 +23,9 @@
 - 测试数据已覆盖工程重开、兵牌写入、建筑等级门槛和同军事分组的派系权限。
 
 数据库表定义基于 [RPFM Schemas](https://github.com/Frodo45127/rpfm-schemas)，随附许可证。
+
+## 项目基础资料
+
+- [当前开发路线图](docs/model-roadmap.md)
+- [原始自定义兵种制作器任务书](docs/original-unit-editor-brief.md)
+- [自定义兵模技术讨论稿](docs/model-development-notes.md)
