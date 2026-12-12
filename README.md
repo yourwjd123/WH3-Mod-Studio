@@ -53,3 +53,4 @@
 - [当前开发路线图](docs/model-roadmap.md)
 - [原始自定义兵种制作器任务书](docs/original-unit-editor-brief.md)
 - [自定义兵模技术讨论稿](docs/model-development-notes.md)
+- [对话项目的 Mod 生成与验证流程](docs/conversation-build-workflow.md)
