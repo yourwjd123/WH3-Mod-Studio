@@ -1,5 +1,9 @@
 # 战锤 3 Mod 工作台（新增自定义兵种）
 
+《全面战争：战锤 3》可视化兵种 Mod 制作工具，支持自定义兵种、属性与加成编辑、派系招募、兵牌导入和 PACK 导出。
+
+[下载工作台 ZIP](https://github.com/yourwjd123/WH3-Mod-Studio/raw/refs/heads/main/wh3_mod_studio.zip)
+
 ## 启动与导出
 
 1. 完整解压 ZIP，安装 Python 3.9 或更新版本，双击 `Start-WH3-Studio.bat`。也可安装 `requirements.txt` 后运行 `python serve.py`。
