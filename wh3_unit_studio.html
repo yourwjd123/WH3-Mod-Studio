@@ -93,17 +93,86 @@ main{max-width:1536px}
   padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--txt);
   box-shadow:0 4px 14px #0008;font-size:12px}
 .field-help:hover [role=tooltip],.field-help:focus [role=tooltip]{display:block}
+/* 工作台布局 */
+main{height:100dvh;max-width:1800px;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.studio-header,.studio-setup,footer.panel{margin:0}
+.studio-header{padding-bottom:10px}
+.studio-brand h1{font-size:clamp(17px,1.75vw,26px)}
+.mark{width:36px;height:36px;border-radius:7px}
+#loaded{margin-left:auto;color:var(--gold)}
+.studio-setup{max-height:43vh;overflow:auto;flex:none}
+.studio-grid{flex:1;min-height:0;align-items:stretch;grid-template-columns:minmax(200px,22%) minmax(0,1fr) minmax(210px,22%);gap:10px}
+.studio-grid>aside:last-child{grid-column:auto}
+.panel{padding:15px;overflow:auto;scrollbar-width:thin;scrollbar-color:#675846 transparent}
+.unit-list,.change-preview{max-height:none;overflow:visible}
+.studio-tabs{gap:4px;border-bottom:1px solid var(--line);position:sticky;top:-15px;padding-top:6px;background:var(--panel);z-index:3;margin:-6px 0 14px}
+.studio-tabs button{width:auto;padding:7px 10px}
+.studio-editor h2{font-size:21px;overflow-wrap:anywhere;color:var(--gold)}
+.field{margin-top:12px}
+.editor-heading{border-top:1px solid var(--line);margin:20px 0 10px;padding-top:18px}
+.card-preview{width:108px}
+.card-preview img{width:100%;max-height:150px}
+#card-actions button{font-size:12px}
+#unit-editor-empty{padding:24px 0}
+#summary>div,.filters,.recruit-row{display:flex;gap:10px;align-items:center}
+#summary>div{justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+#summary span,.filters label{flex:none}
+#summary strong{text-align:right;overflow-wrap:anywhere;font-weight:500}
+#summary>div:first-child strong,#changes-title,.pending,.effect-control:has(input:checked){color:var(--gold)}
+#summary+h3{font-size:14px;margin:18px 0 0}
+#change-preview strong{display:block;margin-top:12px;overflow-wrap:anywhere}
+.recruit-row button{flex:none;margin-left:auto}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#recruit-add{color:var(--gold);border-color:#806440}
+.field-help [role=tooltip]{left:-70px;right:auto;width:min(225px,60vw)}
+.filters{margin:12px 0 4px;font-size:13px}
+input{accent-color:var(--gold)}
+.effect-group{cursor:pointer}
+footer.panel{flex:none;display:grid;grid-template-columns:1fr minmax(200px,25%) auto auto;gap:6px 12px;align-items:center;padding:10px 15px;max-height:33vh}
+footer .field{display:grid;grid-template-columns:auto 1fr;align-items:center;margin:0}
+footer input{min-width:0}
+#unit-export,#project-save,#unit-export-status{margin:0}
+#unit-export-status{grid-column:1/-1}
+#unit-export-status:empty{display:none}
+#unit-export{background:var(--gold);color:var(--ink);border:0}
+#unit-export:hover:enabled{background:#ffdb97}
+#save-state{color:var(--txt)}
+button,select,input[type=text]{min-height:36px;padding:6px 9px}
+@media(max-width:940px){
+  main{padding:8px}
+  .studio-grid{grid-template-columns:190px minmax(0,1fr);overflow:auto;align-items:start}
+  .studio-grid>.panel{overflow:visible}
+  .studio-grid>aside:last-child{grid-column:1/-1}
+  .unit-list{max-height:44vh;overflow:auto}
+  #loaded{display:none}
+}
+@media(max-width:680px){
+  .studio-grid{grid-template-columns:minmax(0,1fr);display:block}
+  .studio-grid>.panel{margin-bottom:8px}
+  footer.panel{grid-template-columns:1fr 1fr;gap:6px}
+  footer .field,.feedback{grid-column:1/-1}
+  .feedback{display:flex;gap:8px;flex-wrap:wrap}
+  .studio-brand{gap:6px}
+  .mark{display:none}
+  .studio-brand h1{font-size:15px}
+  .studio-tabs button{padding:5px;font-size:12px}
+  .pair,.editor-heading{grid-template-columns:minmax(0,1fr)}
+  .card-tools{justify-items:start}
+  .studio-header button{min-height:28px;font-size:12px}
+  .studio-setup{max-height:32vh}
+}
+.stat-grid{grid-template-columns:minmax(70px,1.6fr) minmax(45px,.7fr) minmax(64px,1fr) minmax(62px,.8fr)}
+.delta{color:var(--gold);border:0;background:none;font-size:12px;font-weight:500;padding:2px;overflow-wrap:anywhere}
+.stat-grid .column:last-of-type{color:var(--muted)}
+#unit-file:disabled{opacity:.6}
 </style>
 </head>
 <body>
 <main>
 <header class="studio-header">
   <div class="studio-brand"><span class="mark" aria-hidden="true">III</span><h1>战锤 3 Mod 工作台（新增自定义兵种）</h1></div>
-  <nav class="studio-tabs" aria-label="工作台页面">
-    <button type="button" data-page="attributes" aria-pressed="true">单位属性</button>
-    <button type="button" data-page="effects" aria-pressed="false">单位加成效果</button>
-  </nav>
-  <button type="button" id="game-setup">选择游戏目录</button>
+  <span id="loaded" class="hint">等待读取原版数据</span>
+  <button type="button" id="game-setup">数据设置</button>
 </header>
 <section class="panel studio-setup" id="game-panel" aria-labelledby="game-title">
   <h2 id="game-title">原版游戏数据</h2>
@@ -132,18 +201,41 @@ main{max-width:1536px}
     </div>
     </div>
     <div id="project-pane" hidden>
+      <p class="hint roster-note">读取原版后，可打开 .wh3studio.json 文件。底部保存按钮仅保存当前自定义兵种。</p>
       <p id="project-current" class="hint roster-note"></p>
       <button type="button" id="project-open">打开工程</button>
       <input id="project-file" type="file" accept=".json,application/json" hidden>
-      <button type="button" id="project-save" disabled>保存工程</button>
       <p id="project-status" class="hint roster-note" role="status"></p>
     </div>
   </aside>
   <section class="panel studio-editor" aria-labelledby="edit-title">
+  <nav class="studio-tabs" aria-label="工作台页面">
+    <button data-page="basic">基础信息</button>
+    <button type="button" data-page="attributes" aria-pressed="true">单位属性</button>
+    <button type="button" data-page="effects" aria-pressed="false">单位加成效果</button>
+    <button data-page="recruit">招募设置</button>
+  </nav>
+    <div id="basic-mode">    <div class="field">
+      <div class="field-caption">
+        <label for="export-mode">单位导出模式</label>
+        <span class="field-help" tabindex="0" aria-label="导出模式说明" aria-describedby="mode-help">i
+          <span id="mode-help" role="tooltip"></span>
+        </span>
+      </div>
+      <select id="export-mode">
+        <option value="clone">创建新兵种 · 指定派系</option>
+        <option value="campaign">仅单人战役</option>
+        <option value="data">修改游戏数据</option>
+      </select>
+    </div>
+    <p class="hint roster-note" id="mode-description">从普通兵种创建独立记录，并指定派系及最低城镇等级。</p>
+    <p class="mode-warning" id="mode-warning" role="note" hidden>游戏数据改动会影响使用同一单位的玩家与 AI。使用改过的数据参加联机对战可能造成数据校验失败，也可能被判定为作弊。</p>
+</div>
     <div id="unit-editor-empty"><h2>编辑单位</h2><p class="hint roster-note">读取游戏数据后，在单位库中选择单位。</p></div>
     <div id="unit-editor" hidden>
+      <div id="identity">
       <div class="editor-heading">
-        <div><h2 id="edit-title"></h2>
+        <div><p class="hint" id="source-label">原版模板</p><h2 id="edit-title"></h2>      <label class="field" id="name-field">新兵种名称<input type="text" id="clone-title" maxlength="120"></label>
           <div class="unit-id"><span>内部 ID</span><code id="edit-id"></code></div>
           <label id="variant-control" class="field" hidden>形态 <select id="variant-select"></select></label>
         </div>
@@ -157,6 +249,42 @@ main{max-width:1536px}
           </div>
         </div>
       </div>
+      <p class="hint">兵牌支持 PNG、JPG 和 WebP，导入后可裁剪。</p>
+      </div>
+    <div id="clone-settings">
+
+      <div class="field-caption">
+        <h3>招募权限</h3>
+        <span class="field-help" tabindex="0" aria-label="招募权限说明" aria-describedby="recruit-help">i
+          <span id="recruit-help" role="tooltip">指定名单内的派系可通过符合城镇等级的招募来源获得此兵种，AI 控制的名单内派系也有资格。前哨招募遵循游戏自身规则。</span>
+        </span>
+      </div>
+      <p class="hint">名单内的玩家和 AI 均可招募。城镇等级和 AI 偏好对下列所有派系生效。</p>
+      <div class="pair"><label class="field">种族<select id="recruit-race" disabled><option value="">请选择种族</option></select></label>
+      <label class="field">招募派系<select id="recruit-faction" disabled><option value="">请选择派系</option></select></label>
+      <label class="field">最低城镇等级<select id="recruit-minimum">
+        <option value="1">1 级</option><option value="2">2 级</option><option value="3">3 级</option>
+        <option value="4">4 级</option><option value="5">5 级</option>
+      </select></label>
+
+      <div class="field" id="ai-preference-field">
+        <div class="field-caption">
+          <label for="ai-preference">AI 招募偏好</label>
+          <span class="field-help" tabindex="0" aria-label="AI 招募偏好说明" aria-describedby="ai-help">i
+            <span id="ai-help" role="tooltip">调整新兵种在原版 AI 编成中的质量。普通沿用模板；高和极高为待实测档位，需要模板有原版 AI 编成记录。</span>
+          </span>
+        </div>
+        <select id="ai-preference">
+          <option value="normal">普通</option>
+          <option value="high">高</option>
+          <option value="very_high">极高</option>
+        </select>
+      </div>
+    </div>
+      <button type="button" id="recruit-add" disabled>添加招募派系</button>
+      <h3 id="added"></h3>
+      <div id="recruit-list" class="change-preview"></div>
+    </div>
       <dialog id="card-dialog" aria-labelledby="crop-title">
         <h3 id="crop-title">裁剪兵牌</h3>
         <canvas id="card-canvas" width="144" height="200" aria-label="裁剪预览"></canvas>
@@ -165,9 +293,14 @@ main{max-width:1536px}
         <label class="field">垂直位置<input type="range" id="card-y" min="0" max="100" value="50"></label>
         <div class="unit-actions"><button type="button" id="card-cancel">取消</button><button type="button" id="card-apply" class="primary">使用此兵牌</button></div>
       </dialog>
+      <div id="tools">
       <div class="unit-actions">
         <button type="button" id="apply-preset">套用阿瓦隆姐妹 v0.12 预设</button>
-        <button type="button" id="reset-unit" disabled>清除此形态改动</button>
+        <button type="button" id="reset-unit" disabled>清除此形态属性和加成</button>
+      </div>
+      <div class="filters"><input type="text" id="find" aria-label="搜索编辑项">
+      <label><input type="checkbox" id="only-edits"> 仅看已修改</label></div>
+      <p class="hint" id="matches"></p>
       </div>
       <div id="edit-attributes">
         <h3>基础属性</h3>
@@ -187,60 +320,21 @@ main{max-width:1536px}
     </div>
   </section>
   <aside class="panel" aria-labelledby="changes-title">
-    <h2 id="changes-title">改动预览</h2>
-    <div class="field">
-      <div class="field-caption">
-        <label for="export-mode">单位导出模式</label>
-        <span class="field-help" tabindex="0" aria-label="导出模式说明" aria-describedby="mode-help">i
-          <span id="mode-help" role="tooltip"></span>
-        </span>
-      </div>
-      <select id="export-mode">
-        <option value="clone">创建新兵种 · 指定派系</option>
-        <option value="campaign">仅单人战役</option>
-        <option value="data">修改游戏数据</option>
-      </select>
-    </div>
-    <p class="hint roster-note" id="mode-description">从普通兵种创建独立记录，并指定派系及最低城镇等级。</p>
-    <p class="mode-warning" id="mode-warning" role="note" hidden>游戏数据改动会影响使用同一单位的玩家与 AI。使用改过的数据参加联机对战可能造成数据校验失败，也可能被判定为作弊。</p>
-    <div id="clone-settings">
-      <label class="field">新兵种名称<input type="text" id="clone-title" maxlength="120"></label>
-      <div class="field-caption">
-        <h3>招募权限</h3>
-        <span class="field-help" tabindex="0" aria-label="招募权限说明" aria-describedby="recruit-help">i
-          <span id="recruit-help" role="tooltip">指定名单内的派系可通过符合城镇等级的招募来源获得此兵种，AI 控制的名单内派系也有资格。前哨招募遵循游戏自身规则。</span>
-        </span>
-      </div>
-      <label class="field">种族<select id="recruit-race" disabled><option value="">请选择种族</option></select></label>
-      <label class="field">招募派系<select id="recruit-faction" disabled><option value="">请选择派系</option></select></label>
-      <label class="field">最低城镇等级<select id="recruit-minimum">
-        <option value="1">1 级</option><option value="2">2 级</option><option value="3">3 级</option>
-        <option value="4">4 级</option><option value="5">5 级</option>
-      </select></label>
-      <button type="button" id="recruit-add" disabled>添加招募派系</button>
-      <div id="recruit-list" class="change-preview"></div>
-      <div class="field" id="ai-preference-field">
-        <div class="field-caption">
-          <label for="ai-preference">AI 招募偏好</label>
-          <span class="field-help" tabindex="0" aria-label="AI 招募偏好说明" aria-describedby="ai-help">i
-            <span id="ai-help" role="tooltip">调整新兵种在原版 AI 编成中的质量。普通沿用模板；高和极高为待实测档位，需要模板有原版 AI 编成记录。</span>
-          </span>
-        </div>
-        <select id="ai-preference">
-          <option value="normal">普通</option>
-          <option value="high">高</option>
-          <option value="very_high">极高</option>
-        </select>
-      </div>
-    </div>
+    <h2 id="changes-title">工程摘要</h2>
+    <div id="summary"></div>
+    <h3>数值改动</h3>
     <p class="hint roster-note" id="changes-count">尚无改动</p>
     <div id="change-preview" class="change-preview"></div>
-    <label class="field">Mod 文件名<input type="text" id="unit-file" value="my_wh3_units" maxlength="70" spellcheck="false"></label>
-    <button class="primary" type="button" id="unit-export" disabled>导出单位 .pack</button>
-    <p id="unit-export-status" class="hint roster-note" role="status"></p>
   </aside>
 </div>
 
+<footer class="panel">
+    <div class="feedback"><strong id="save-state"></strong><p id="ready" role="status"></p></div>
+        <label class="field">Mod 文件名<input type="text" id="unit-file" value="my_wh3_units" maxlength="70" spellcheck="false"></label>
+      <button type="button" id="project-save" disabled>保存工程</button>
+    <button class="primary" type="button" id="unit-export" disabled>导出单位 .pack</button>
+    <p id="unit-export-status" class="hint roster-note" role="status"></p>
+</footer>
 </main>
 <script>
 const get = id => document.getElementById(id);
@@ -282,7 +376,7 @@ function makePack(replacements) {
   let catalog = null;
   let lookup = new Map();
   let selected = null;
-  let page = "attributes";
+  let page = "basic";
   let limits = {troop:100,hero:100};
   let families = new Map();
   let reading = false;
@@ -306,7 +400,7 @@ function makePack(replacements) {
     return node;
   }
 
-  const nameFor = unit => unit.name || "未找到游戏显示名";
+  const nameFor = unit => unit.name || unit.id || "未找到游戏显示名";
   const modified = () => attributes.size > 0 || effects.size > 0;
   const editableFields = (unit, scope=mode) => unit?.[dataMode(scope) ? "data_editable" : "editable"] || [];
   const editableEffects = (unit, scope=mode) => unit?.[dataMode(scope) ? "data_effects" : "effects"] || [];
@@ -326,6 +420,9 @@ function makePack(replacements) {
   }
 
   function showPage(next) {
+    get("find").value = "";
+    get("only-edits").checked = false;
+    document.querySelector(".studio-editor").scrollTop = 0;
     page = next;
     for (const button of document.querySelectorAll("[data-page]"))
       button.setAttribute("aria-pressed",String(button.dataset.page === next));
@@ -342,7 +439,8 @@ function makePack(replacements) {
 
   function renderRecruitment() {
     const settings = cloneSettings();
-    get("clone-settings").hidden = !settings;
+    get("clone-settings").hidden = !settings || page !== "recruit";
+    get("added").textContent = "已添加派系 · " + (settings?.recruits.length || 0);
     if (!settings) return;
     get("clone-title").value = settings.title;
     get("ai-preference").value = settings.aiPreference;
@@ -358,7 +456,9 @@ function makePack(replacements) {
         renderRecruitment();
         renderChanges();
       };
-      row.append(element("strong",name),element("p",faction),remove);
+      row.append(element("strong",name));
+      if (name !== faction) row.append(element("p",faction));
+      row.append(remove);
       return row;
     });
     get("recruit-list").replaceChildren(...rows);
@@ -367,8 +467,9 @@ function makePack(replacements) {
 
   function syncRecruitButton() {
     const faction = get("recruit-faction").value;
-    get("recruit-add").disabled = !faction || !cloneSettings() ||
-      cloneSettings().recruits.includes(faction);
+    const included = cloneSettings()?.recruits.includes(faction);
+    get("recruit-add").textContent = included ? "该派系已添加" : "添加招募派系";
+    get("recruit-add").disabled = !faction || !cloneSettings() || included;
   }
 
   function syncRecruitFactions() {
@@ -405,7 +506,10 @@ function makePack(replacements) {
     const project = {version:1,name:get("unit-file").value,settings,
       attributes:attributes.get(selected) || {},effects:effects.get(selected) || {}};
     saveBlob(new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),
-      settings.key+".wh3studio.json");
+      (settings.title.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,60) || "兵种")+"-"+settings.key.slice(-6)+".wh3studio.json");
+    saved.set(selected,snapshot(selected));
+    renderChanges();
+    message("unit-export-status","已请求下载当前兵种工程。");
     message("project-status","工程已保存。");
   }
 
@@ -442,6 +546,7 @@ function makePack(replacements) {
       const nextEffects = projectEdits(project.effects,unit.data_effects);
       settings.key ||= newUnitId();
       settings.aiPreference ??= "normal";
+      if (dirty(unit.id) && !confirm("该模板已有未保存的改动。打开工程会覆盖这些改动，继续吗？")) return;
       cloneDrafts.set(unit.id,settings);
       for (const [map,values] of [[drafts.clone.attributes,nextAttributes],[drafts.clone.effects,nextEffects]]) {
         map.delete(unit.id);
@@ -452,7 +557,9 @@ function makePack(replacements) {
       get("race-select").value = "";
       syncFactions();
       get("faction-select").value = "";
-      get("unit-file").value = project.name;
+      filenames.set(selected,project.name);
+      saved.set(selected,snapshot(selected));
+      page = "basic";
       get("export-mode").value = "clone";
       get("export-mode").onchange({target:get("export-mode")});
       message("project-status","工程已打开，可继续编辑并重新导出。");
@@ -537,7 +644,7 @@ function makePack(replacements) {
 
   function renderList() {
     const matches = currentList();
-    if (!matches.some(unit => unit.id === selected)) selected = matches[0]?.id || null;
+
     const rows = {troop:new Map(),hero:new Map()};
     for (const unit of matches) {
       const group = rows[unit.character ? "hero" : "troop"];
@@ -571,6 +678,7 @@ function makePack(replacements) {
     if (Object.keys(row).length) edits.set(unit,row);
     else edits.delete(unit);
     renderChanges();
+    if (get("only-edits").checked) filterFields();
   }
 
   function numberInput({label,min,max,step,value,onInput}) {
@@ -592,7 +700,7 @@ function makePack(replacements) {
 
   function renderAttributes(unit,target,fields) {
     const grid = get(target);
-    const nodes = ["属性","原版值",dataMode(mode) ? "修改值" : "战役目标值"].map(text => element("span",text,"column"));
+    const nodes = ["属性","原版值",dataMode(mode) ? "修改值" : "战役目标值","变化"].map(text => element("span",text,"column"));
     for (const field of fields) {
       const original = unit.values[field];
       const [label,,,min,max] = catalog.fields[field];
@@ -601,25 +709,40 @@ function makePack(replacements) {
         const note = element("span","只读","hint");
         note.title = dataMode(mode) ? unit.data_field_issues[field] || "当前原版数据不足。" :
           "该字段没有可用的单人战役加成。可切换到「修改游戏数据」查看。";
-        nodes.push(element("span",label),element("span",String(original)),note);
+        nodes.push(element("span",label),element("span",String(original)),note,element("span"));
         continue;
       }
+      const reset = element("button",undefined,"delta");
+      reset.title = "恢复原版值";
+      reset.setAttribute("aria-label","恢复"+label);
+      reset.onclick = () => {
+        editValue(attributes,unit.id,field,undefined,original);
+        renderEditor();
+      };
+      function updateDelta(next) {
+        const diff = Number(((next ?? original)-original).toFixed(5));
+        reset.disabled = !diff;
+        reset.textContent = diff ? (diff>0 ? "+" : "")+diff+" ↶" : "—";
+      }
+      updateDelta(value);
       const input = numberInput({label,min,max,step:["range","run_speed","reload_time","spread","calibration_area","calibration_distance"].includes(field) ? "any" : 1,
         value:value ?? "",onInput:control => {
           const next = control.value === "" && !control.validity.badInput ? undefined : control.valueAsNumber;
           if (!control.checkValidity()) return invalidChange(control);
           control.classList.toggle("changed",next !== undefined && next !== original);
+          updateDelta(next);
           editValue(attributes,unit.id,field,next,original);
         }});
       input.placeholder = String(original);
       input.classList.toggle("changed",value !== undefined);
-      nodes.push(element("span",label),element("span",String(original)),input);
+      nodes.push(element("span",label),element("span",String(original)),input,reset);
     }
     grid.replaceChildren(...nodes);
   }
 
   function invalidChange(control) {
     get("unit-export").disabled = true;
+    renderChanges();
     control.reportValidity();
   }
 
@@ -631,7 +754,10 @@ function makePack(replacements) {
       const rows = Object.entries(catalog.effects).filter(([field,config]) => config[3] === scopeKey &&
         (!catalog.ranged_effects.includes(field) || Object.hasOwn(unit.values,"range")));
       if (!rows.length) continue;
-      nodes.push(element("h4",group,"effect-group"));
+      const section = element("details");
+      section.open = true;
+      section.append(element("summary",group,"effect-group"));
+      nodes.push(section);
       for (const [field,[label,,max,,suffix]] of rows) {
         const row = element("label",undefined,"effect-control");
         const text = element("span",label+(suffix ? "（"+suffix+"）" : ""));
@@ -661,14 +787,28 @@ function makePack(replacements) {
             row.append(text,input);
           }
         }
-        nodes.push(row);
+        section.append(row);
       }
     }
     list.replaceChildren(...nodes);
   }
 
   function renderEditor() {
+    syncFile();
+    if (!exporting) message("unit-export-status","");
     const unit = lookup.get(selected);
+    if (!unit || (mode !== "clone" && page === "recruit")) page = "basic";
+    get("unit-editor-empty").querySelector("p").textContent = catalog ? "从兵种库选择单位，或从工程页打开已有工程。" : "请先读取原版游戏数据。";
+    for (const tab of document.querySelectorAll("[data-page]")) {
+      tab.hidden = tab.dataset.page === "recruit" && mode !== "clone";
+      tab.disabled = !unit && tab.dataset.page !== "basic";
+      tab.setAttribute("aria-pressed",String(tab.dataset.page === page));
+    }
+    get("identity").hidden = get("basic-mode").hidden = page !== "basic";
+    get("name-field").hidden = mode !== "clone";
+    get("source-label").textContent = mode === "clone" ? "原版模板" : "当前单位";
+    get("tools").hidden = !["attributes","effects"].includes(page);
+    get("find").placeholder = page === "attributes" ? "搜索属性" : "搜索加成效果";
     renderRecruitment();
     get("unit-editor-empty").hidden = !!unit;
     get("unit-editor").hidden = !unit;
@@ -693,6 +833,7 @@ function makePack(replacements) {
       card.onerror = () => { preview.hidden = true; };
       card.src = cardUrl;
     }
+    for (const id of ["attribute-fields","ranged-fields","effect-fields"]) get(id).replaceChildren();
     const ranged = Object.keys(unit.values).filter(field => catalog.ranged_fields.includes(field));
     get("edit-attributes").hidden = page !== "attributes";
     get("edit-ranged").hidden = page !== "attributes" || !ranged.length;
@@ -702,6 +843,7 @@ function makePack(replacements) {
       if (ranged.length) renderAttributes(unit,"ranged-fields",ranged);
     }
     if (page === "effects") renderEffects(unit);
+    filterFields();
     renderChanges();
   }
 
@@ -725,12 +867,104 @@ function makePack(replacements) {
     message("unit-export-status","已套用当前形态支持的预设，可逐项修改。");
   }
 
+  const saved = new Map();
+  const filenames = new Map();
+  const fileKey = () => mode === "clone" ? selected : "mode:"+mode;
+  function syncFile() {
+    get("unit-file").value = filenames.get(fileKey()) ?? "my_wh3_units";
+  }
+  function snapshot(id) {
+    return JSON.stringify([cloneDrafts.get(id),drafts.clone.attributes.get(id),drafts.clone.effects.get(id),filenames.get(id) ?? "my_wh3_units"]);
+  }
+
+  function dirty(id) {
+    const settings = cloneDrafts.get(id);
+    if (!settings) return false;
+    if (saved.has(id)) return saved.get(id) !== snapshot(id);
+    return !!(settings.card || settings.recruits.length || settings.minimum !== 1 ||
+      settings.aiPreference !== "normal" || settings.title !== nameFor(lookup.get(id) || {}) ||
+      drafts.clone.attributes.has(id) || drafts.clone.effects.has(id) || (filenames.get(id) ?? "my_wh3_units") !== "my_wh3_units");
+  }
+
+  function filterFields() {
+    const query = get("find").value.trim().toLowerCase();
+    const only = get("only-edits").checked;
+    let count = 0;
+    function match(label,changed) {
+      const visible = (!only || changed) && label.toLowerCase().includes(query);
+      if (visible) count++;
+      return visible;
+    }
+    for (const grid of document.querySelectorAll(".stat-grid")) {
+      const cells = grid.children;
+      for (let i=4; i<cells.length; i+=4) {
+        const hidden = !match(cells[i].textContent,cells[i+2].classList.contains("changed"));
+        cells[i].hidden = cells[i+1].hidden = cells[i+2].hidden = cells[i+3].hidden = hidden;
+      }
+    }
+    for (const group of get("effect-fields").children) {
+      const start = count;
+      for (const row of group.querySelectorAll(".effect-control")) {
+        const input = row.querySelector("input");
+        row.hidden = !match(row.textContent,input?.checked || input?.valueAsNumber);
+      }
+      group.hidden = start === count;
+      if (query || only) group.open = true;
+    }
+    get("matches").textContent = query || only ? "匹配 "+count+" 项" : "";
+  }
+
+  function updateSummary(clone,units,rows,invalid) {
+    const summary = get("summary");
+    summary.replaceChildren();
+    function add(label,value) {
+      const row = element("div");
+      row.append(element("span",label,"hint"),element("strong",value));
+      summary.append(row);
+    }
+    const unit = lookup.get(selected);
+    if (unit) {
+      if (clone) add("新兵种",clone.title.trim() || "未命名");
+      add(clone ? "原版模板" : "当前单位",unit.name || unit.id);
+      if (clone) {
+        add("兵牌",clone.card ? "自定义" : "沿用模板");
+        add("招募派系",clone.recruits.length+" 个");
+        if (clone.recruits.length) add("名单",clone.recruits.map(id => catalog.factions.find(f=>f.id===id)?.name || id).join("、"));
+        add("城镇等级",clone.minimum+" 级起");
+        add("AI 偏好",get("ai-preference").selectedOptions[0].textContent);
+      } else add("导出范围",get("export-mode").selectedOptions[0].textContent+" · "+units.size+" 个单位");
+    }
+    const total = map => [...units].reduce((n,id)=>n+Object.keys(map.get(id)||{}).length,0);
+    get("changes-count").textContent = "属性 "+total(attributes)+" 项　加成 "+total(effects)+" 项";
+    get("change-preview").replaceChildren(...rows);
+    const reasons = [];
+    if (offline) reasons.push("请通过启动脚本打开");
+    else if (!catalog) reasons.push("请先读取原版数据");
+    else if (mode === "clone") {
+      if (!clone) reasons.push("请从兵种库选择模板");
+      else {
+        if (!clone.title.trim()) reasons.push("请填写新兵种名称");
+        if (!unitIdPattern.test(clone.key)) reasons.push("工程 ID 无效");
+        if (!clone.recruits.length) reasons.push("请在招募设置中添加派系");
+      }
+    } else if (!modified()) reasons.push("请修改属性或加成");
+    if (invalid) reasons.push("请检查 "+invalid.getAttribute("aria-label"));
+    try { safeStem(get("unit-file").value); } catch (error) { reasons.push(error.message); }
+    const reason = reasons.join(" · ");
+    get("unit-export").disabled = exporting || !!reason;
+    get("ready").textContent = get("unit-export").title = exporting ? "正在生成…" : reason || "✓ 可以导出";
+    get("ready").className = reason ? "pending" : "success";
+    get("save-state").textContent = clone ? (dirty(selected) ? "● 当前工程未保存" : saved.has(selected) ? "当前工程已保存" : "新工程") :
+      mode === "clone" ? "创建新兵种" : "仅自定义兵种支持保存工程";
+    get("project-save").title = clone ? "仅保存当前兵种" : "请先选择自定义兵种模板";
+  }
+
   function renderChanges() {
     const units = new Set([...attributes.keys(),...effects.keys()].filter(id => mode !== "clone" || id === selected));
     const rows = [];
     for (const id of units) {
       const unit = lookup.get(id);
-      rows.push(element("strong",nameFor(unit)));
+      rows.push(element("strong",mode === "clone" ? cloneSettings()?.title || unit.id : nameFor(unit)));
       for (const [field,value] of Object.entries(attributes.get(id) || {}))
         rows.push(element("p",catalog.fields[field][0]+"  "+unit.values[field]+" → "+value));
       for (const [field,value] of Object.entries(effects.get(id) || {})) {
@@ -738,17 +972,13 @@ function makePack(replacements) {
         rows.push(element("p",label+" "+(max === 1 ? "已开启" : (direction < 0 ? "−" : "+")+value+suffix)));
       }
     }
-    get("changes-count").textContent = units.size ? `${units.size} 个单位有改动` : "尚无改动";
-    get("change-preview").replaceChildren(...rows);
     get("reset-unit").disabled = !attributes.has(selected) && !effects.has(selected);
     const invalid = get("unit-editor").querySelector("input:invalid");
     const clone = cloneSettings();
-    const ready = mode === "clone"
-      ? clone && unitIdPattern.test(clone.key) && clone.title.trim() && clone.recruits.length
-      : modified();
-    get("unit-export").disabled = offline || exporting || !ready || !!invalid;
+    updateSummary(clone,units,rows,invalid);
     get("export-mode").disabled = exporting;
-    get("project-save").disabled = !clone || exporting;
+    get("unit-file").disabled = (mode === "clone" && !clone) || exporting;
+    get("project-save").disabled = !clone || exporting || !!invalid;
     get("project-current").textContent = clone ? clone.title || clone.template : "在兵种库中选择模板，或打开已保存的工程。";
   }
 
@@ -768,13 +998,16 @@ function makePack(replacements) {
         return;
       }
       if (catalog && catalog.directory !== next.directory) {
-        cloneDrafts.clear();
+        cloneDrafts.clear(); saved.clear(); filenames.clear();
         for (const draft of Object.values(drafts)) {
           draft.attributes.clear();
           draft.effects.clear();
         }
       }
       catalog = next;
+      if (!catalog.units.some(unit => unit.id === selected)) selected = null;
+      get("game-panel").hidden = true;
+      get("loaded").textContent = "● 已加载  " + catalog.units.length + " 个单位 · " + catalog.factions.length + " 个派系" + (catalog.warnings.length || !catalog.found_language ? " · 查看数据提示" : "");
       catalog.units.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
       lookup = new Map(catalog.units.map(unit => [unit.id,unit]));
       families = new Map();
@@ -876,12 +1109,17 @@ function makePack(replacements) {
     get(id).addEventListener("input",() => {
       if (id === "race-select") syncFactions();
       limits = {troop:100,hero:100};
-      renderList(); renderEditor();
+      renderList();
     });
   for (const group of ["troop","hero"])
     get(group+"-more").onclick = () => { limits[group]+=100; renderList(); };
   get("variant-select").onchange = event => { selected = event.target.value; renderList(); renderEditor(); };
-  get("reset-unit").onclick = () => { attributes.delete(selected); effects.delete(selected); renderEditor(); };
+  get("reset-unit").onclick = () => {
+    if (!confirm("清除当前形态的全部属性和加成改动？")) return;
+    attributes.delete(selected);
+    effects.delete(selected);
+    renderEditor();
+  };
   get("apply-preset").onclick = applyPreset;
   for (const tab of document.querySelectorAll("[data-library-tab]"))
     tab.onclick = () => showLibraryTab(tab.dataset.libraryTab);
@@ -956,10 +1194,21 @@ function makePack(replacements) {
     renderList();
     renderEditor();
   };
+  get("unit-file").oninput = () => {
+    filenames.set(fileKey(),get("unit-file").value);
+    renderChanges();
+  };
+  get("find").oninput = get("only-edits").onchange = filterFields;
+  window.addEventListener("beforeunload",event => {
+    if ([...cloneDrafts.keys()].some(dirty)) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
   get("unit-export").onclick = exportUnits;
   if (offline) message("catalog-status","请通过 Start-WH3-Studio.bat 启动工作台。");
   get("export-mode").onchange({target:get("export-mode")});
-  showPage("attributes");
+  showPage("basic");
 })();
 
 </script>
