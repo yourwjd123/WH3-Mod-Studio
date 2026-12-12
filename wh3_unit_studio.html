@@ -230,7 +230,7 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
         </span>
       </div>
       <select id="export-mode">
-        <option value="clone">创建新兵种 · 指定派系</option>
+        <option value="clone">创建新兵种</option>
         <option value="campaign">仅单人战役</option>
         <option value="data">修改游戏数据</option>
       </select>
@@ -263,10 +263,16 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
       <div class="field-caption">
         <h3>招募权限</h3>
         <span class="field-help" tabindex="0" aria-label="招募权限说明" aria-describedby="recruit-help">i
-          <span id="recruit-help" role="tooltip">指定名单内的派系可通过符合城镇等级的招募来源获得此兵种，AI 控制的名单内派系也有资格。前哨招募遵循游戏自身规则。</span>
+          <span id="recruit-help" role="tooltip">相同的最低城镇等级适用于所有可招募派系。玩家在名单内时只开放玩家版本。</span>
         </span>
       </div>
-      <p class="hint">名单内的玩家和 AI 均可招募。城镇等级和 AI 偏好对下列所有派系生效。</p>
+      <p class="hint">单人战役按开局和读档时的派系控制权判断。仅限单人战役。脚本失效时 AI 可能获得招募权限，前哨招募仍需实测。</p>
+      <label class="field">招募范围<select id="recruit-scope">
+        <option value="specified">仅指定派系</option>
+        <option value="player">仅玩家所选派系</option>
+        <option value="combined">玩家所选派系和指定派系</option>
+      </select></label>
+      <p id="scope-note" class="hint roster-note"></p>
       <div class="pair"><label class="field">种族<select id="recruit-race" disabled><option value="">请选择种族</option></select></label>
       <label class="field">招募派系<select id="recruit-faction" disabled><option value="">请选择派系</option></select></label>
       <label class="field">最低城镇等级<select id="recruit-minimum">
@@ -288,6 +294,21 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
         </select>
       </div>
     </div>
+      <div id="ai-settings">
+        <h3>指定派系 AI 继承</h3>
+        <div class="pair">
+          <label class="field">单位属性<select id="ai-stats">
+            <option value="true">继承修改后的属性</option>
+            <option value="false">沿用原版模板属性</option>
+          </select></label>
+          <label class="field">单位加成效果<select id="ai-effects">
+            <option value="native">仅继承写入单位数据的加成</option>
+            <option value="all">继承全部修改的加成</option>
+            <option value="none">不继承新增加成</option>
+          </select></label>
+        </div>
+        <p class="hint roster-note">以上设置对名单内所有 AI 生效。军队和阵营加成仍按原作用范围生效。玩家始终使用全部修改。</p>
+      </div>
       <button type="button" id="recruit-add" disabled>添加招募派系</button>
       <h3 id="added"></h3>
       <div id="recruit-list" class="change-preview"></div>
@@ -440,7 +461,7 @@ function makePack(replacements) {
     const unit = lookup.get(selected);
     if (mode !== "clone" || !unit || unit.character) return null;
     if (!cloneDrafts.has(selected))
-      cloneDrafts.set(selected,{template:selected,key:newUnitId(),title:nameFor(unit),recruits:[],minimum:1,card:"",aiPreference:"normal"});
+      cloneDrafts.set(selected,{template:selected,key:newUnitId(),title:nameFor(unit),recruits:[],minimum:1,card:"",aiPreference:"normal",recruitScope:"specified",aiStats:true,aiEffects:"native"});
     return cloneDrafts.get(selected);
   }
 
@@ -449,6 +470,17 @@ function makePack(replacements) {
     get("clone-settings").hidden = !settings || page !== "recruit";
     get("added").textContent = "已添加派系 · " + (settings?.recruits.length || 0);
     if (!settings) return;
+    const playerOnly = settings.recruitScope === "player";
+    get("recruit-scope").value = settings.recruitScope;
+    get("ai-stats").value = String(settings.aiStats);
+    get("ai-effects").value = settings.aiEffects;
+    get("scope-note").textContent = {
+      specified:"仅下方名单内的派系可以招募，玩家也须在名单内。",
+      player:"自动匹配玩家本局选择的派系。AI 不可招募，无需添加名单。",
+      combined:"玩家选择任意派系均可招募。AI 仅限下方名单内的派系。"
+    }[settings.recruitScope];
+    for (const id of ["recruit-race","recruit-faction"]) get(id).closest("label").hidden = playerOnly;
+    for (const id of ["ai-preference-field","ai-settings","recruit-add","added","recruit-list"]) get(id).hidden = playerOnly;
     get("clone-title").value = settings.title;
     get("ai-preference").value = settings.aiPreference;
     get("recruit-minimum").value = String(settings.minimum);
@@ -541,6 +573,9 @@ function makePack(replacements) {
       if (project?.version !== 1 || !unit || unit.character ||
           typeof settings.title !== "string" || settings.title.length > 120 ||
           typeof settings.key !== "string" || (settings.key !== "" && !unitIdPattern.test(settings.key)) ||
+          (settings.recruitScope !== undefined && !["player","combined","specified"].includes(settings.recruitScope)) ||
+          (settings.aiStats !== undefined && typeof settings.aiStats !== "boolean") ||
+          (settings.aiEffects !== undefined && !["native","none","all"].includes(settings.aiEffects)) ||
           (settings.aiPreference !== undefined && !aiPreferences.includes(settings.aiPreference)) ||
           !Array.isArray(settings.recruits) || settings.recruits.length > 100 ||
           new Set(settings.recruits).size !== settings.recruits.length ||
@@ -552,6 +587,9 @@ function makePack(replacements) {
       const nextAttributes = projectEdits(project.attributes,unit.data_editable);
       const nextEffects = projectEdits(project.effects,unit.data_effects);
       settings.key ||= newUnitId();
+      settings.recruitScope ??= "specified";
+      settings.aiStats ??= true;
+      settings.aiEffects ??= "native";
       settings.aiPreference ??= "normal";
       if (dirty(unit.id) && !confirm("该模板已有未保存的改动。打开工程会覆盖这些改动，继续吗？")) return;
       cloneDrafts.set(unit.id,settings);
@@ -888,7 +926,7 @@ function makePack(replacements) {
     const settings = cloneDrafts.get(id);
     if (!settings) return false;
     if (saved.has(id)) return saved.get(id) !== snapshot(id);
-    return !!(settings.card || settings.recruits.length || settings.minimum !== 1 ||
+    return !!(settings.recruitScope !== "specified" || !settings.aiStats || settings.aiEffects !== "native" || settings.card || settings.recruits.length || settings.minimum !== 1 ||
       settings.aiPreference !== "normal" || settings.title !== nameFor(lookup.get(id) || {}) ||
       drafts.clone.attributes.has(id) || drafts.clone.effects.has(id) || (filenames.get(id) ?? "my_wh3_units") !== "my_wh3_units");
   }
@@ -935,10 +973,15 @@ function makePack(replacements) {
       add(clone ? "原版模板" : "当前单位",unit.name || unit.id);
       if (clone) {
         add("兵牌",clone.card ? "自定义" : "沿用模板");
-        add("招募派系",clone.recruits.length+" 个");
+        add("招募范围",get("recruit-scope").selectedOptions[0].textContent);
+        if (clone.recruitScope !== "player") {
+          add("指定派系",clone.recruits.length+" 个");
         if (clone.recruits.length) add("名单",clone.recruits.map(id => catalog.factions.find(f=>f.id===id)?.name || id).join("、"));
+          add("AI 偏好",get("ai-preference").selectedOptions[0].textContent);
+          add("AI 属性",clone.aiStats ? "继承修改" : "原版模板");
+          add("AI 加成",{native:"仅单位数据",all:"全部继承",none:"不继承修改"}[clone.aiEffects]);
+        }
         add("城镇等级",clone.minimum+" 级起");
-        add("AI 偏好",get("ai-preference").selectedOptions[0].textContent);
       } else add("导出范围",get("export-mode").selectedOptions[0].textContent+" · "+units.size+" 个单位");
     }
     const total = map => [...units].reduce((n,id)=>n+Object.keys(map.get(id)||{}).length,0);
@@ -955,7 +998,7 @@ function makePack(replacements) {
       else {
         if (!clone.title.trim()) reasons.push("请填写新兵种名称");
         if (!unitIdPattern.test(clone.key)) reasons.push("工程 ID 无效");
-        if (!clone.recruits.length) reasons.push("请在招募设置中添加派系");
+        if (clone.recruitScope !== "player" && !clone.recruits.length) reasons.push("请在招募设置中添加派系");
       }
     } else if (!modified()) reasons.push("请修改属性或加成");
     if (invalid) reasons.push("请检查 "+invalid.getAttribute("aria-label"));
@@ -997,7 +1040,7 @@ function makePack(replacements) {
     const status = issue || Object.entries(counts).map(([tier,n])=>tier+" 级起 "+n+" 项").join("、");
     const lines = ["WH3 Mod 工作台 · 原版数据读取诊断",new Date().toISOString(),
       "城镇招募建筑 · "+status,"解析失败 "+data.warnings.length+" 项",...data.warnings,
-      "数据表明细",...data.diagnostics];
+      ...data.recruitment.details,"数据表明细",...data.diagnostics];
     get("report").textContent = lines.join("\n");
     get("diagnostics").hidden = false;
     get("loaded").classList.toggle("error",!!issue);
@@ -1179,6 +1222,15 @@ function makePack(replacements) {
     if (settings) settings.card = "";
     renderEditor();
   };
+  for (const [id,field] of [["recruit-scope","recruitScope"],["ai-stats","aiStats"],["ai-effects","aiEffects"]]) {
+    get(id).onchange = event => {
+      const settings = cloneSettings();
+      if (!settings) return;
+      settings[field] = field === "aiStats" ? event.target.value === "true" : event.target.value;
+      renderRecruitment();
+      renderChanges();
+    };
+  }
   get("recruit-race").onchange = syncRecruitFactions;
   get("recruit-faction").onchange = syncRecruitButton;
   get("recruit-minimum").onchange = event => {
@@ -1211,12 +1263,12 @@ function makePack(replacements) {
     if (mode === "clone" && lookup.get(selected)?.character) selected = null;
     get("mode-warning").hidden = mode !== "data";
     get("mode-description").textContent = {
-      clone:"选择招募派系与最低城镇等级，由工作台生成招募记录。",
+      clone:"在招募设置中选择玩家或指定派系、最低城镇等级及 AI 继承规则。",
       data:"基础属性和写入单位游戏数据的效果会应用于现有单位。",
       campaign:"单位改动仅对玩家的单人战役生效，含战役内战斗。"
     }[mode];
     get("mode-help").textContent = {
-      clone:"基础属性和写入数据库的特性随新兵种生效。战役脚本发放的加成仅对单人战役中的玩家方生效。",
+      clone:"玩家获得完整修改。可在招募设置中分别选择指定派系 AI 继承的属性和加成。",
       data:"玩家和 AI 使用该原版兵种时都会读到改后的游戏数据。战役脚本发放的加成仍仅对单人战役中的玩家方生效。",
       campaign:"通过战役脚本发放支持的属性与加成，仅对单人战役中的玩家方生效。"
     }[mode];

@@ -124,6 +124,8 @@ class GameData(Campaign):
             original = self.catalog.row("main_units", unit)
             if "unique_index" in original:
                 occupied = {row.get("unique_index") for row in self.catalog.rows("main_units")}
+                occupied.update(row["unique_index"] for (table,_),rows in self.records.items()
+                                if table == "main_units" for row in rows)
                 main["unique_index"] = self.numeric_id(new_unit, occupied)
             if "additional_building_requirement" in original:
                 main["additional_building_requirement"] = None

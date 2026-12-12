@@ -51,3 +51,20 @@ class SettlementTests(unittest.TestCase):
     def test_unknown_version(self):
         with self.assertRaisesRegex(ValueError, "v999"):
             decode_table("building_chains", table(999))
+
+    def test_no_startpos(self):
+        from types import SimpleNamespace
+        from recruitment import settlement_buildings
+        names = ["wh_main_emp_settlement_major", "capital", "barracks", "foreign", "horde"]
+        tables = {
+            "building_chains": [dict(key=name, can_be_dismantled=name in ("wh_main_emp_settlement_major", "barracks"),
+                                     is_foreign_slot_chain=name=="foreign",
+                                     optional_required_horde_commander="agent" if name=="horde" else "")
+                                for name in names],
+            "campaign_building_chain_slot_unlocks": [
+                dict(building_chain=name, active_slot_count=2) for name in ("capital","foreign","horde")],
+            "building_levels": {name:(3,dict(level_name=name+"_3",chain=name,level=3)) for name in names}
+        }
+        catalog = SimpleNamespace(tables=tables,rows=lambda t: tables.get(t,[]))
+        self.assertEqual(settlement_buildings(catalog,3),["capital_3","wh_main_emp_settlement_major_3"])
+        self.assertFalse(settlement_buildings(catalog,4))

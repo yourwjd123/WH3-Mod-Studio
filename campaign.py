@@ -30,6 +30,7 @@ class Campaign:
         self.records = defaultdict(list)
         self.overrides = set()
         self.units = {}
+        self.recruitment = {}
         self.faction_always = {}
         self.grouped = defaultdict(dict)
         self.labels = {}
@@ -309,16 +310,16 @@ class Campaign:
             grouped[key] = {"values":settings,"bundles":bundles,"scope":EFFECTS[key][3]}
         files = {f"db/{table}_tables/{'!' if table in self.overrides else ''}{self.namespace}_{version}":encode_table(table,version,rows,self.namespace)
                  for (table,version),rows in self.records.items()}
-        if self.units or self.grouped or self.faction_always:
+        if self.units or self.grouped or self.faction_always or self.recruitment:
             files[f"script/campaign/mod/{self.namespace}.lua"] = campaign_script(
-                self.namespace,self.units,grouped,self.faction_always).encode()
+                self.namespace,self.units,grouped,self.faction_always,self.recruitment).encode()
         if self.labels:
             files[f"text/db/{self.namespace}.loc"] = b"\xff\xfeLOC\0"+struct.pack("<iI",1,len(self.labels))+b"".join(
                 encode_string(key,True)+encode_string(value,True)+b"\1" for key,value in self.labels.items())
         return files
 
 
-def campaign_script(namespace,units,grouped,faction_always=None):
+def campaign_script(namespace,units,grouped,faction_always=None,recruitment=None):
     def lua(value):
         if isinstance(value,bool):
             return "true" if value else "false"
@@ -328,5 +329,5 @@ def campaign_script(namespace,units,grouped,faction_always=None):
             return str(value)
         return "{"+",".join(f"[{lua(k)}]={lua(v)}" for k,v in value.items())+"}"
     template = Path(__file__).with_name("effects.lua").read_text(encoding="utf8")
-    return (template.replace("@NAMESPACE@",namespace).replace("@UNITS@",lua(units))
+    return (template.replace("@RECRUITMENT@",lua(recruitment or {})).replace("@NAMESPACE@",namespace).replace("@UNITS@",lua(units))
             .replace("@GROUPS@",lua(grouped)).replace("@FACTION_ALWAYS@",lua(faction_always or {})))
