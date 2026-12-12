@@ -39,3 +39,13 @@
 2. 用静态正面、侧面和背面预览检查颈部、靴口及装饰，再用游戏自定义战斗检查外观、走跑、射击、近战、受击和远距离 LOD。
 3. 在备份的单人战役中分别检查旧档及新档、玩家及 AI、步行及坐骑、动态头像，确认叠加规则。治疗上限、复活和穿透各记录独立的实战观察。
 4. 发布测试包时记录文件名、对应提交、游戏版本、已通过的自动检查和仍待实测的项目。同名覆盖前退出游戏。数据和模型分别迭代时，保留上一份已经通过的测试包用于回退。
+
+## 迁移后的下载与源码入口
+
+迁移保留五个分支原有的提交历史。当前工作台继续从仓库主分支发布。
+
+- 阿瓦隆姐妹：[v0.12 测试包](https://github.com/yourwjd123/WH3-Mod-Studio/blob/download/avelorn-sisters-trial/avelorn_sisters_trial_v0.12.pack)
+- 永恒女王侍女：[v0.2 测试包](https://github.com/yourwjd123/WH3-Mod-Studio/blob/download/hef-handmaiden-trial/handmaiden_trial_v0.2.pack)
+- 在线 3D 工作台：[混元与 Tripo 工作台 ZIP](https://github.com/yourwjd123/WH3-Mod-Studio/blob/download/hy3d-tokenhub-studio/hy3d-tokenhub-studio.zip)
+- 载入图编辑器：[独立 HTML](https://github.com/yourwjd123/WH3-Mod-Studio/blob/download/wh3-loading-screen-studio/wh3_loading_screen_studio.html) · [同期工作台 ZIP](https://github.com/yourwjd123/WH3-Mod-Studio/blob/download/wh3-loading-screen-studio/wh3_mod_studio.zip)
+- 派系招募工作台：[历史源码分支](https://github.com/yourwjd123/WH3-Mod-Studio/tree/wh3-studio-faction-recruitment)
