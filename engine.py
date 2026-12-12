@@ -73,6 +73,13 @@ def decode_table(table,data):
     if reader.maybe(GUID):
         reader.string(wide=True)
     version = reader.number("i") if reader.maybe(VERSION) else 0
+    try:
+        return version,read_rows(table,version,reader)
+    except (ValueError,KeyError,struct.error) as error:
+        raise ValueError(f"{table} v{version} · 偏移 {reader.pos}/{len(data)} · {error}") from error
+
+
+def read_rows(table,version,reader):
     fields = SCHEMA[table].get(str(version))
     if fields is None:
         raise ValueError(f"{table} v{version} 超出当前支持的数据表版本。")
@@ -81,9 +88,9 @@ def decode_table(table,data):
     if count > 2_000_000:
         raise ValueError(f"{table} 行数异常。")
     rows = [{name:read_cell(reader,kind) for name,kind,_ in fields} for _ in range(count)]
-    if reader.pos != len(data):
+    if reader.pos != len(reader.data):
         raise ValueError(f"{table} v{version} 与数据表结构不匹配。")
-    return version,rows
+    return rows
 
 def encode_table(table,version,rows,namespace):
     fields = SCHEMA[table][str(version)]
@@ -193,6 +200,7 @@ def load_game(folder,language):
     names, english, neutral = {}, {}, {}
     card_assets = {}
     found_language = False
+    diagnostics = []
     failures = []
     primary_errors = []
     packs = vanilla_packs(directory)
@@ -217,12 +225,15 @@ def load_game(folder,language):
                     continue
                 if table not in SCHEMA:
                     continue
+                source = f"{pack.name}/{name}"
                 try:
                     version,records = decode_table(table,raw)
                 except (ValueError,KeyError,struct.error) as error:
-                    failures.append(f"{pack.name}/{name}: {error}")
+                    failure = f"{source} · {error}"
+                    failures.append(failure)
                     primary_errors.append(table)
                     continue
+                diagnostics.append(f"成功 · {source} · v{version} · {len(records)} 行")
                 keys = [col for col,_,is_key in SCHEMA[table][str(version)] if is_key]
                 for record in records:
                     key = tuple(record[col] for col in keys)
@@ -232,13 +243,16 @@ def load_game(folder,language):
     for table in ("land_units","main_units"):
         if not tables[table] or table in primary_errors:
             raise ValueError(f"原版 {table} 数据不完整。"+(failures[0] if failures else "请核对游戏目录和游戏版本。"))
-    return Catalog(tables, neutral|english, names, failures, set(primary_errors), str(directory), card_assets, found_language)
+    catalog = Catalog(tables, neutral|english, names, failures, set(primary_errors), str(directory), card_assets, found_language)
+    catalog.diagnostics = diagnostics
+    return catalog
 
 class Catalog:
     def __init__(self,tables,fallback,names,warnings,blocked,directory,card_assets,found_language):
         self.tables,self.names,self.fallback = tables,names,fallback
         self.warnings,self.blocked,self.directory = warnings,blocked,directory
         self.found_language = found_language
+        self.diagnostics = []
         self.cards = card_assets
         self.card_keys = defaultdict(list)
         for path in card_assets:
@@ -440,7 +454,7 @@ class Catalog:
         hidden_custom = sum(item["custom_only"] for item in units.values())
         visible = [row for row in units.values() if not row.pop("custom_only") and not row.pop("hidden")]
         self.view = {"directory":self.directory,"units":visible,"factions":factions,"races":list(races.values()),
-                     "warnings":list(self.warnings[:10]),"found_language":self.found_language,
+                     "warnings":self.warnings,"diagnostics":self.diagnostics,"found_language":self.found_language,
                      "campaign_roster":bool(faction_roster),"hidden_custom":hidden_custom}
         return self.view
 

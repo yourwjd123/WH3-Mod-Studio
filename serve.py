@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from engine import EFFECTS, FIELDS, compile_edits, load_game
 from game_data import DATA_EFFECTS
-from recruitment import compile_unit
+from recruitment import compile_unit, recruitment_status
 from rules import ATTRIBUTE_PRESET, PRESET_MULTIPLIERS, RANGED, RANGED_EFFECTS
 
 ROOT = Path(__file__).resolve().parent
@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                     catalogs[token] = catalog
                     if len(catalogs)>2:
                         catalogs.pop(next(iter(catalogs)))
-                return self.reply(200,view | {"token":token,"fields":FIELDS,"effects":EFFECTS,
+                return self.reply(200,view | {"recruitment":recruitment_status(catalog),"token":token,"fields":FIELDS,"effects":EFFECTS,
                     "ranged_fields":sorted(RANGED),"ranged_effects":sorted(RANGED_EFFECTS),
                     "data_effects":sorted(DATA_EFFECTS),"preset_fields":ATTRIBUTE_PRESET,"preset_multipliers":PRESET_MULTIPLIERS})
             if self.path == "/api/compile":

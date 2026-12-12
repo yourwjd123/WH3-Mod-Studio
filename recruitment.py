@@ -12,7 +12,7 @@ BUILDINGS = "building_units_allowed"
 PERMISSIONS = "units_to_exclusive_faction_permissions"
 
 
-SETTLEMENT_TABLES = {"building_levels", "building_chains"}
+RECRUIT_TABLES = {BUILDINGS, PERMISSIONS, "unit_variants", "factions", "building_levels", "building_chains"}
 AI_QUALITIES = "cdir_military_generator_unit_qualities"
 AI_FUNCTIONS = "unit_quality_progression_functions"
 AI_PREFERENCE = {"normal": 0, "high": 0.15, "very_high": 0.30}
@@ -71,6 +71,24 @@ def settlement_buildings(catalog, minimum):
             primary.add(chain)
     return sorted(row["level_name"] for row in catalog.rows("building_levels")
                   if row["chain"] in primary and minimum <= row["level"] <= 5)
+
+
+def recruitment_status(catalog):
+    """Check common dependencies once per load, without editing any game records."""
+    blocked = RECRUIT_TABLES & catalog.blocked
+    missing = {name for name in RECRUIT_TABLES - blocked if not catalog.tables.get(name)}
+    issues = []
+    if blocked:
+        issues.append("无法解析 " + "、".join(sorted(blocked)))
+    if missing:
+        issues.append("缺少记录 " + "、".join(sorted(missing)))
+    counts = {}
+    if not issues:
+        for tier in range(1, 6):
+            counts[str(tier)] = len(settlement_buildings(catalog, tier))
+        if not counts["1"]:
+            issues.append("未识别到城镇核心建筑")
+    return {"issue": "；".join(issues), "counts": counts}
 
 
 def custom_card(catalog, template, factions, encoded):
@@ -136,7 +154,7 @@ def compile_unit(catalog, name, settings, attributes, effects):
         raise ValueError("存在当前模板不支持的兵种加成。")
 
     compiler = GameData(catalog, name)
-    issue = compiler.table_issue({BUILDINGS, PERMISSIONS, "unit_variants", "factions"} | SETTLEMENT_TABLES)
+    issue = compiler.table_issue(RECRUIT_TABLES)
     if issue:
         raise ValueError(issue)
     factions = {faction["id"] for faction in catalog_view["factions"]}

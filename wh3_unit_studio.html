@@ -165,6 +165,9 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
 .delta{color:var(--gold);border:0;background:none;font-size:12px;font-weight:500;padding:2px;overflow-wrap:anywhere}
 .stat-grid .column:last-of-type{color:var(--muted)}
 #unit-file:disabled{opacity:.6}
+#diagnose{width:auto;margin:6px 0}
+#report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--muted)}
+#loaded.error{color:#ffb7ad}
 </style>
 </head>
 <body>
@@ -181,6 +184,10 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
     <button type="button" id="game-browse">浏览</button>
     <label>显示名称 <select id="game-lang"><option value="zh">简体中文优先</option><option value="en">英语优先</option></select></label>
     <button type="button" id="game-load" class="primary">读取原版</button>
+  </div>
+  <div id="diagnostics" hidden>
+    <button id="diagnose" type="button">导出诊断报告</button>
+    <details><summary>查看数据表版本和读取详情</summary><pre id="report"></pre></details>
   </div>
   <p id="catalog-status" class="hint" role="status">从本机游戏读取单位、派系与本地化名称。</p>
 </section>
@@ -941,6 +948,9 @@ function makePack(replacements) {
     if (offline) reasons.push("请通过启动脚本打开");
     else if (!catalog) reasons.push("请先读取原版数据");
     else if (mode === "clone") {
+      if (catalog.recruitment.issue) reasons.push(catalog.recruitment.issue+"，请从数据设置导出诊断报告");
+      else if (clone && !catalog.recruitment.counts[clone.minimum])
+        reasons.push("未找到 "+clone.minimum+" 级及以上的城镇核心建筑");
       if (!clone) reasons.push("请从兵种库选择模板");
       else {
         if (!clone.title.trim()) reasons.push("请填写新兵种名称");
@@ -982,6 +992,23 @@ function makePack(replacements) {
     get("project-current").textContent = clone ? clone.title || clone.template : "在兵种库中选择模板，或打开已保存的工程。";
   }
 
+  function showDiagnostics(data) {
+    const {issue,counts} = data.recruitment;
+    const status = issue || Object.entries(counts).map(([tier,n])=>tier+" 级起 "+n+" 项").join("、");
+    const lines = ["WH3 Mod 工作台 · 原版数据读取诊断",new Date().toISOString(),
+      "城镇招募建筑 · "+status,"解析失败 "+data.warnings.length+" 项",...data.warnings,
+      "数据表明细",...data.diagnostics];
+    get("report").textContent = lines.join("\n");
+    get("diagnostics").hidden = false;
+    get("loaded").classList.toggle("error",!!issue);
+    if (issue) get("loaded").textContent = "招募数据异常 · 查看数据设置";
+    else if (data.warnings.length) get("loaded").textContent = "已加载 · "+data.warnings.length+" 项解析失败 · 查看数据设置";
+    if (issue || data.warnings.length) get("game-panel").hidden = false;
+  }
+  get("diagnose").onclick = () => {
+    saveBlob(new Blob(["\uFEFF",get("report").textContent],{type:"text/plain;charset=utf-8"}),"WH3-Studio-Diagnostics.txt");
+  };
+
   async function loadCatalog() {
     if (reading || exporting) return;
     const folder = get("game-path").value.trim();
@@ -1008,6 +1035,7 @@ function makePack(replacements) {
       if (!catalog.units.some(unit => unit.id === selected)) selected = null;
       get("game-panel").hidden = true;
       get("loaded").textContent = "● 已加载  " + catalog.units.length + " 个单位 · " + catalog.factions.length + " 个派系" + (catalog.warnings.length || !catalog.found_language ? " · 查看数据提示" : "");
+      showDiagnostics(catalog);
       catalog.units.sort((a,b) => collator.compare(a.name || a.id,b.name || b.id));
       lookup = new Map(catalog.units.map(unit => [unit.id,unit]));
       families = new Map();
@@ -1052,7 +1080,9 @@ function makePack(replacements) {
         (catalog.hidden_custom ? ` 已过滤 ${catalog.hidden_custom} 条仅出现在自定义战斗的数据。` : "")+
         (!catalog.found_language ? " 未读取到所选语言的本地化，已尝试回退。" : "")+
         (!catalog.campaign_roster ? " 未读取到可用的战役阵营关联。" : "")+
-        (catalog.warnings.length ? " 部分表版本无法解析。"+catalog.warnings[0] : ""));
+        (catalog.recruitment.issue ? " 招募检查失败 · "+catalog.recruitment.issue :
+          " 已识别 "+catalog.recruitment.counts["1"]+" 项城镇核心建筑。")+
+        (catalog.warnings.length ? " 解析失败 "+catalog.warnings.length+" 项，请查看读取详情。" : ""), !!catalog.recruitment.issue);
     } catch (error) { message("catalog-status",error.message,true); }
     finally { reading = false; get("game-load").disabled = false; }
   }
