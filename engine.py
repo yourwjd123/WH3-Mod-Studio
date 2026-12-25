@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
+from model_index import MODEL_SUFFIXES
 from rules import EFFECTS, FIELDS, RANGED, RANGED_EFFECTS
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text(encoding="utf-8"))
@@ -22,6 +23,7 @@ CATALOG_TABLES = {"land_units","main_units","melee_weapons","missile_weapons","p
                   "start_pos_factions","start_pos_land_units","building_units_allowed","agent_subtypes",
                   "unit_variants","cultures","cultures_subcultures","unit_armour_types"}
 CARD_SUFFIXES = (".png",".webp",".jpg",".jpeg",".tga",".dds")
+MODEL_METADATA = {"variants", "mounts", "battle_animations_table"}
 
 
 class Reader:
@@ -132,8 +134,8 @@ def unpack_member(raw):
         raise ValueError("解压后的资源长度不一致。")
     return data
 
-def members(path,card_assets=None):
-    """Read only DB and localisation entries from original game packs."""
+def members(path,card_assets=None,model_assets=None,optional_error=None):
+    """Read DB and LOC, retaining index offsets for cards and models."""
     with path.open("rb") as stream:
         header = stream.read(28)
         if len(header) != 28:
@@ -161,7 +163,20 @@ def members(path,card_assets=None):
                 raw = stream.read(size)
                 if len(raw) != size:
                     raise ValueError("PACK 资源不完整。")
-                yield name,table,unpack_member(raw) if compressed else raw
+                if compressed:
+                    try:
+                        raw = unpack_member(raw)
+                    except Exception as error:
+                        # Codec exceptions vary by platform. Isolate only the
+                        # optional model metadata; keep PACK validation strict.
+                        if table not in MODEL_METADATA or optional_error is None:
+                            raise
+                        optional_error(table, f"{path.name}/{name} · 解压失败 · {type(error).__name__} · {error}")
+                        offset += size
+                        continue
+                yield name,table,raw
+            elif model_assets is not None and name.endswith(MODEL_SUFFIXES):
+                model_assets[name] = (path,offset,size,compressed)
             elif card_assets is not None and name.startswith("ui/") and name.endswith(CARD_SUFFIXES):
                 if any(label in name for label in ("/units/","/unit_cards/","/unitcards/","/unit cards/")):
                     card_assets[name] = (path,offset,size,compressed)
@@ -199,10 +214,15 @@ def load_game(folder,language):
     tables = defaultdict(dict)
     names, english, neutral = {}, {}, {}
     card_assets = {}
+    model_assets = {}
     found_language = False
     diagnostics = []
     failures = []
     primary_errors = []
+    def record_error(table, message):
+        failures.append(message)
+        primary_errors.append(table)
+
     packs = vanilla_packs(directory)
     languages = ("local_cn", "local_zh-cn") if language == "zh" else ("local_en",)
     for pack in packs:
@@ -216,7 +236,7 @@ def load_game(folder,language):
         if localized and not (chosen_loc or english_loc):
             continue
         try:
-            for name,table,raw in members(pack,card_assets):
+            for name,table,raw in members(pack,card_assets,model_assets,record_error):
                 if name.endswith(".loc"):
                     dest = names if chosen_loc else english if english_loc else neutral
                     localized_names = read_loc(raw)
@@ -229,9 +249,7 @@ def load_game(folder,language):
                 try:
                     version,records = decode_table(table,raw)
                 except (ValueError,KeyError,struct.error) as error:
-                    failure = f"{source} · {error}"
-                    failures.append(failure)
-                    primary_errors.append(table)
+                    record_error(table, f"{source} · {error}")
                     continue
                 diagnostics.append(f"成功 · {source} · v{version} · {len(records)} 行")
                 keys = [col for col,_,is_key in SCHEMA[table][str(version)] if is_key]
@@ -245,6 +263,7 @@ def load_game(folder,language):
             raise ValueError(f"原版 {table} 数据不完整。"+(failures[0] if failures else "请核对游戏目录和游戏版本。"))
     catalog = Catalog(tables, neutral|english, names, failures, set(primary_errors), str(directory), card_assets, found_language)
     catalog.diagnostics = diagnostics
+    catalog.model_assets = model_assets
     return catalog
 
 class Catalog:
@@ -253,6 +272,7 @@ class Catalog:
         self.warnings,self.blocked,self.directory = warnings,blocked,directory
         self.found_language = found_language
         self.diagnostics = []
+        self.model_assets = {}
         self.cards = card_assets
         self.card_keys = defaultdict(list)
         for path in card_assets:

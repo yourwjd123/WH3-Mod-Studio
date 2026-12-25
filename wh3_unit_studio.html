@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
-<title>战锤 3 Mod 工作台（新增自定义兵种）</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<title>战锤 3 自定义兵种工作台</title>
 <style>
 :root{color-scheme:dark;--bg:#11141a;--panel:#1b2029;--sub:#242b36;--line:#373d47;--txt:#f0ede5;--muted:#adb4c1;--gold:#edc883;--gold-dark:#e5b561;--ink:#241809;--radius:15px}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2c2a2b 0,transparent 55%),var(--bg);color:var(--txt);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
@@ -169,11 +169,17 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
 #report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--muted)}
 #loaded.error{color:#ffb7ad}
 </style>
+<link rel="stylesheet" href="design.css">
 </head>
 <body>
 <main>
 <header class="studio-header">
-  <div class="studio-brand"><span class="mark" aria-hidden="true">III</span><h1>战锤 3 Mod 工作台（新增自定义兵种）</h1></div>
+  <div class="studio-brand"><span class="mark" aria-hidden="true">III</span><h1>战锤 3 自定义兵种工作台</h1></div>
+  <nav class="stages" aria-label="工作流程">
+    <button id="stage-design" aria-pressed="true"><b>1</b>兵种设计</button>
+    <button disabled title="兵模转换尚未开放，本版可生成模型制作说明"><b>2</b>兵模制作<small>筹备中</small></button>
+    <button id="stage-editor" title="直接进入编辑器。带入设计请用下方「采用模板并设定」。" aria-pressed="false"><b>3</b>兵种设定</button>
+  </nav>
   <span id="loaded" class="hint">等待读取原版数据</span>
   <button type="button" id="game-setup">数据设置</button>
 </header>
@@ -191,7 +197,94 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
   </div>
   <p id="catalog-status" class="hint" role="status">从本机游戏读取单位、派系与本地化名称。</p>
 </section>
-<div class="studio-grid" id="unit-workspace">
+<section id="designer" aria-label="兵种设计">
+  <aside class="panel design-side">
+    <div class="d-row"><h2>我的设计</h2><button class="link" id="new-design">＋ 新建</button></div>
+    <label class="field">兵种名称<input id="design-title" type="text" maxlength="120" placeholder="可稍后命名" autocomplete="off"></label>
+    <button id="design-open">打开设计或兵种工程</button>
+    <button id="design-report" hidden>导出资源分析报告</button>
+    <div class="d-rule">快速起步</div>
+    <div id="presets"></div>
+    <p class="hint">预设只填写定位条件。外观、描述和已选模板会保留。</p>
+    <div class="d-rule">设计摘要</div>
+    <div id="design-summary"></div>
+  </aside>
+  <section class="panel draft" id="draft">
+    <nav class="studio-tabs" aria-label="设计分页">
+      <button data-design-page="position" aria-pressed="true">兵种定位</button>
+      <button data-design-page="appearance" aria-pressed="false">外观设计</button>
+      <button data-design-page="text" aria-pressed="false">描述生成</button>
+    </nav>
+    <section id="position">
+      <div class="d-row"><h2>兵种定位</h2><button id="clear-role" class="link">清空条件</button></div>
+      <p class="hint">点击标签依次切换 <span class="prefer">✓ 优先</span>、<span class="hard">◆ 必须</span> 和不限。所有必选条件须同时匹配。</p>
+      <div id="criteria"></div>
+      <div id="race-box">
+        <div class="d-row"><label for="race-pref">种族偏好</label><button class="link" id="race-strict" hidden></button></div>
+        <select id="race-pref"><option value="">读取原版后可选</option></select>
+        <p class="hint">按原版派系兵种库判断，不改变战役招募权限。</p>
+      </div>
+    </section>
+    <section id="appearance" hidden>
+      <h2>外观设计</h2>
+      <p class="hint">所有选项均可留空，仅用于生成制作说明和提示词。</p>
+      <div id="looks"></div>
+      <h3>计划由游戏提供的部件</h3>
+      <p class="hint">选中后模型描述将要求省略该部件。部件是否可用仍须核对原版资源。</p>
+      <div class="chips" id="inherit"></div>
+      <label class="field">补充描述<textarea rows="3" maxlength="2000" id="design-notes" placeholder="可填写中英文，生成时原样附加"></textarea></label>
+    </section>
+    <section id="text" hidden>
+      <div class="d-row"><h2>制作说明与提示词</h2><button class="link" id="export-all">导出全部 TXT</button></div>
+      <div class="formats" id="formats"></div>
+      <textarea id="prompt" rows="12" aria-label="当前描述" maxlength="16000" spellcheck="false"></textarea>
+      <div class="d-row prompt-actions"><button id="restore-auto">恢复自动生成</button><button id="copy-text">复制本项</button></div>
+      <p id="text-state" class="hint"></p>
+      <p class="hint">由本地词库和规则生成。兵牌与 GLB 需自行制作，本版导出仍沿用原版外观。</p>
+    </section>
+  </section>
+  <aside class="panel recommend">
+    <div class="d-row"><h2>参考兵种</h2><button class="link" id="inspect-reference" hidden>资源详情</button></div>
+    <div id="chosen-reference"></div>
+    <div id="conflicts" role="status" hidden></div>
+    <div id="no-game">
+      <svg class="insignia" viewBox="0 0 176 136" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+        <g stroke-opacity=".34"><circle cx="88" cy="68" r="57"/><circle cx="88" cy="68" r="51"/><path d="M10 68h156M88 2v132M43 23l90 90M43 113l90-90"/></g>
+        <path d="M88 6l5 8-5 8-5-8ZM88 113l5 8-5 8-5-8ZM14 68l6-4 6 4-6 4ZM150 68l6-4 6 4-6 4Z"/>
+        <g id="blade"><path d="M51 30l13 6 56 58-6 6-57-58Z" fill="#463728"/><path d="m52 31 64 66m-10 8 19-19m-13 13 13 14 5-5-14-13m-12 9 3 4m17-24 4 3"/></g>
+        <use href="#blade" transform="translate(176 0) scale(-1 1)"/>
+        <path d="M88 34q13 11 29 11v25q0 17-29 34-29-17-29-34V45q16 0 29-11Z" fill="#282420"/>
+        <path d="M88 41q10 8 23 9v20q0 13-23 27-23-14-23-27V50q13-1 23-9Z" stroke-opacity=".5"/>
+        <path d="m88 48 4 13 13 4-13 5-4 17-4-17-13-5 13-4Z" fill="#b6894c"/><path d="M88 48v39M71 65h34"/>
+      </svg>
+      <h3>从原版兵种中挑选模板</h3>
+      <p class="hint">读取本机游戏数据后，这里会显示符合条件的兵种、匹配理由和资源详情。现在也可以先设计外观。</p>
+      <button id="setup-shortcut">选择游戏目录</button>
+    </div>
+    <div id="ranked" hidden>
+      <input type="text" id="reference-search" placeholder="直接搜索名称或内部 ID" aria-label="手动查找参考兵种">
+      <p class="hint" id="rank-caption"></p>
+      <div id="results"></div>
+      <button id="more-results" hidden>更多结果</button>
+      <details class="scoring"><summary>推荐规则与限制</summary>
+      <p>必选条件先过滤。按已选条件的权重计算命中比例，形态与身体结构 30，武器 25，作战方式 20，装备 15，战术与种族各 5。同组平分权重。未判定项不计命中。</p>
+      <p>仅在具备外观记录的普通兵种中推荐。分类包含规则推断，得分不代表模型或动作兼容率。手动搜索不受条件限制。</p></details>
+    </div>
+  </aside>
+</section>
+<footer class="panel" id="design-footer">
+  <div class="feedback"><strong id="design-status"></strong><p class="hint" id="notice" role="status"></p></div>
+  <button id="design-save">保存设计</button>
+  <button id="next-section">下一步</button>
+  <button class="primary" id="apply-design">采用模板并设定</button>
+</footer>
+<dialog id="ref-dialog" aria-labelledby="ref-heading">
+  <div class="d-row"><h2 id="ref-heading">参考资源</h2><button class="link" id="ref-close">关闭 ×</button></div>
+  <div id="ref-body"></div>
+  <button id="ref-use" class="primary">选为参考</button>
+</dialog>
+
+<div class="studio-grid" id="unit-workspace" hidden>
   <aside class="panel" aria-label="兵种与工程">
     <nav class="studio-tabs sidebar-tabs" aria-label="左侧面板">
       <button type="button" data-library-tab="library" aria-pressed="true">兵种库</button>
@@ -356,7 +449,7 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
   </aside>
 </div>
 
-<footer class="panel">
+<footer id="editor-footer" class="panel" hidden>
     <div class="feedback"><strong id="save-state"></strong><p id="ready" role="status"></p></div>
         <label class="field">Mod 文件名<input type="text" id="unit-file" value="my_wh3_units" maxlength="70" spellcheck="false"></label>
       <button type="button" id="project-save" disabled>保存工程</button>
@@ -364,6 +457,8 @@ button,select,input[type=text]{min-height:36px;padding:6px 9px}
     <p id="unit-export-status" class="hint roster-note" role="status"></p>
 </footer>
 </main>
+<script src="vocabulary.js"></script>
+<script src="design.js"></script>
 <script>
 const get = id => document.getElementById(id);
 const encoder = new TextEncoder();
@@ -547,6 +642,7 @@ function makePack(replacements) {
     saveBlob(new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),
       (settings.title.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,"_").slice(0,60) || "兵种")+"-"+settings.key.slice(-6)+".wh3studio.json");
     saved.set(selected,snapshot(selected));
+    designer.markSaved(settings.design);
     renderChanges();
     message("unit-export-status","已请求下载当前兵种工程。");
     message("project-status","工程已保存。");
@@ -562,11 +658,16 @@ function makePack(replacements) {
   async function openProject(file) {
     if (!file) return;
     try {
-      if (!catalog) throw new Error("请先读取原版游戏数据，再打开工程。");
+
       const currentCatalog = catalog;
-      if (file.size > 1_000_000) throw new Error("工程文件过大。");
+      if (file.size > 2_000_000) throw new Error("工程文件过大。");
       const project = JSON.parse(await file.text());
       if (catalog !== currentCatalog) throw new Error("游戏数据已切换，请重新打开工程。");
+      if (project?.type === "wh3-design" && project.version === 1) {
+        designer.openDesign(project.design);
+        return;
+      }
+      if (!catalog) throw new Error("完整兵种工程需要先读取游戏目录。独立设计文件可直接打开。");
       const settings = project?.settings;
       const unit = lookup.get(settings?.template);
       const factionIds = new Set(catalog.factions.map(item => item.id));
@@ -584,6 +685,11 @@ function makePack(replacements) {
           typeof settings.card !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(settings.card) ||
           settings.card.length > 900_000 || typeof project.name !== "string" || project.name.length > 75)
         throw new Error("工程格式无效，或模板／派系在当前原版数据中不可用。");
+      if (settings.design !== undefined) {
+        settings.design = designer.validate(settings.design);
+        if (settings.design.reference !== unit.id) throw new Error("设计参考与兵种模板不一致。");
+        if (!designer.canReplace()) return;
+      }
       const nextAttributes = projectEdits(project.attributes,unit.data_editable);
       const nextEffects = projectEdits(project.effects,unit.data_effects);
       settings.key ||= newUnitId();
@@ -607,9 +713,13 @@ function makePack(replacements) {
       page = "basic";
       get("export-mode").value = "clone";
       get("export-mode").onchange({target:get("export-mode")});
+      if (settings.design) designer.openDesign(settings.design, true);
+      designer.switchStage(false);
+      showLibraryTab("project");
       message("project-status","工程已打开，可继续编辑并重新导出。");
     } catch (error) {
       message("project-status",error.message,true);
+      designer.error(error.message);
     }
   }
 
@@ -926,7 +1036,7 @@ function makePack(replacements) {
     const settings = cloneDrafts.get(id);
     if (!settings) return false;
     if (saved.has(id)) return saved.get(id) !== snapshot(id);
-    return !!(settings.recruitScope !== "specified" || !settings.aiStats || settings.aiEffects !== "native" || settings.card || settings.recruits.length || settings.minimum !== 1 ||
+    return !!(settings.design || settings.recruitScope !== "specified" || !settings.aiStats || settings.aiEffects !== "native" || settings.card || settings.recruits.length || settings.minimum !== 1 ||
       settings.aiPreference !== "normal" || settings.title !== nameFor(lookup.get(id) || {}) ||
       drafts.clone.attributes.has(id) || drafts.clone.effects.has(id) || (filenames.get(id) ?? "my_wh3_units") !== "my_wh3_units");
   }
@@ -972,6 +1082,11 @@ function makePack(replacements) {
       if (clone) add("新兵种",clone.title.trim() || "未命名");
       add(clone ? "原版模板" : "当前单位",unit.name || unit.id);
       if (clone) {
+        if (clone.design) {
+          const review = element("button","查看关联设计");
+          review.onclick = () => designer.review(clone.design);
+          summary.append(review);
+        }
         add("兵牌",clone.card ? "自定义" : "沿用模板");
         add("招募范围",get("recruit-scope").selectedOptions[0].textContent);
         if (clone.recruitScope !== "player") {
@@ -1040,7 +1155,7 @@ function makePack(replacements) {
     const status = issue || Object.entries(counts).map(([tier,n])=>tier+" 级起 "+n+" 项").join("、");
     const lines = ["WH3 Mod 工作台 · 原版数据读取诊断",new Date().toISOString(),
       "城镇招募建筑 · "+status,"解析失败 "+data.warnings.length+" 项",...data.warnings,
-      ...data.recruitment.details,"数据表明细",...data.diagnostics];
+      ...data.recruitment.details,"兵种分类和资源索引",...data.designReport,"数据表明细",...data.diagnostics];
     get("report").textContent = lines.join("\n");
     get("diagnostics").hidden = false;
     get("loaded").classList.toggle("error",!!issue);
@@ -1118,6 +1233,7 @@ function makePack(replacements) {
       limits = {troop:100,hero:100};
       renderList();
       renderEditor();
+      designer.loadCatalog(catalog);
       const names = catalog.units.filter(unit => unit.name).length;
       message("catalog-status",`已读取 ${catalog.units.length} 条单位记录、${catalog.factions.length} 个阵营，找到 ${names} 个界面名称。`+
         (catalog.hidden_custom ? ` 已过滤 ${catalog.hidden_custom} 条仅出现在自定义战斗的数据。` : "")+
@@ -1150,7 +1266,9 @@ function makePack(replacements) {
       exporting = true;
       renderChanges();
       message(output,"正在生成 .pack…");
-      const result = await localApi("compile",{token:catalog.token,name,mode,clone,
+      const payload = clone ? {...clone} : null;
+      if (payload) delete payload.design;
+      const result = await localApi("compile",{token:catalog.token,name,mode,clone:payload,
         attributes:exportEdits(attributes),effects:exportEdits(effects)});
       for (const [path,data] of Object.entries(result.files)) {
         const buffer = Uint8Array.from(atob(data),char => char.charCodeAt(0));
@@ -1282,10 +1400,32 @@ function makePack(replacements) {
   };
   get("find").oninput = get("only-edits").onchange = filterFields;
   window.addEventListener("beforeunload",event => {
-    if ([...cloneDrafts.keys()].some(dirty)) {
+    if (designer.dirty() || [...cloneDrafts.keys()].some(dirty)) {
       event.preventDefault();
       event.returnValue = true;
     }
+  });
+  const designer = createDesigner({
+    saveBlob, localApi,
+    apply(design) {
+      const unit = lookup.get(design.reference);
+      if (!unit?.design || exporting || reading) return false;
+      const draft = cloneDrafts.get(unit.id);
+      const changing = draft && (JSON.stringify(draft.design) !== JSON.stringify(design) || (design.title.trim() && design.title.trim() !== draft.title));
+      if (changing && !confirm("该模板已有工程。应用此设计会更新设计说明和非空兵种名称，保留现有 ID、属性、兵牌和招募设置。继续吗？")) return false;
+      selected = unit.id;
+      get("unit-search").value = get("race-select").value = get("faction-select").value = "";
+      syncFactions();
+      get("export-mode").value = "clone";
+      get("export-mode").onchange({target:get("export-mode")});
+      const settings = cloneSettings();
+      settings.design = design;
+      if (design.title.trim()) settings.title = design.title.trim();
+      showPage("basic");
+      showLibraryTab("library");
+      return true;
+    },
+    refreshEditor() { renderChanges(); }
   });
   get("unit-export").onclick = exportUnits;
   if (offline) message("catalog-status","请通过 Start-WH3-Studio.bat 启动工作台。");

@@ -12,6 +12,8 @@ from uuid import uuid4
 from urllib.parse import parse_qs, urlsplit
 
 from engine import EFFECTS, FIELDS, compile_edits, load_game
+import design_catalog
+import model_index
 from game_data import DATA_EFFECTS
 from recruitment import compile_unit, recruitment_status
 from rules import ATTRIBUTE_PRESET, PRESET_MULTIPLIERS, RANGED, RANGED_EFFECTS
@@ -73,6 +75,9 @@ class Handler(BaseHTTPRequestHandler):
             if card:
                 return self.send_bytes(200,*card)
             return self.reply(404,{"error":"未找到原版卡图。"})
+        if url.path in ("/design.js", "/design.css", "/vocabulary.js"):
+            mime = "text/css" if url.path.endswith(".css") else "text/javascript"
+            return self.send_bytes(200, (ROOT/url.path[1:]).read_bytes(), mime+"; charset=utf-8")
         if self.path not in ("/","/wh3_unit_studio.html"):
             return self.reply(404,{"error":"页面不存在。"})
         self.send_bytes(200,(ROOT/"wh3_unit_studio.html").read_bytes(),"text/html; charset=utf-8")
@@ -98,6 +103,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("请填写有效的游戏目录和语言。")
                 catalog = load_game(folder.strip(),language)
                 view = catalog.describe()
+                regular = [u for u in view["units"] if not u["character"] and not u["lord"]]
+                variant_keys = {row["unit"] for row in catalog.rows("unit_variants")}
+                for unit in regular:
+                    unit["design"] = design_catalog.classify(catalog, unit)
+                    unit["design"]["hasVariant"] = unit["id"] in variant_keys or unit["land"] in variant_keys
+                view["designReport"] = design_catalog.diagnostics(catalog, regular) + model_index.summary(catalog)
                 token = uuid4().hex
                 with lock:
                     catalogs[token] = catalog
@@ -106,6 +117,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,view | {"recruitment":recruitment_status(catalog),"token":token,"fields":FIELDS,"effects":EFFECTS,
                     "ranged_fields":sorted(RANGED),"ranged_effects":sorted(RANGED_EFFECTS),
                     "data_effects":sorted(DATA_EFFECTS),"preset_fields":ATTRIBUTE_PRESET,"preset_multipliers":PRESET_MULTIPLIERS})
+            if self.path == "/api/reference":
+                token = payload.get("token")
+                with lock:
+                    catalog = catalogs.get(token) if isinstance(token, str) else None
+                if catalog is None:
+                    raise ValueError("原版资源索引已失效，请重新读取游戏目录。")
+                unit = next((u for u in catalog.describe()["units"]
+                             if u["id"] == payload.get("unit") and "design" in u), None)
+                if not unit:
+                    raise ValueError("请选择原版普通兵种。")
+                return self.reply(200, model_index.describe_unit(catalog, unit))
             if self.path == "/api/compile":
                 with lock:
                     catalog = catalogs.get(payload.get("token"))
